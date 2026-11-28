@@ -26,7 +26,7 @@ def category_edit(request, pk=None):
         messages.success(request, f"Category {category} saved.")
         return redirect("category_list")
     return render(request, "transit/category_form.html", {
-        "form": form, "category": category,
+        "form": form, "category": category, "mark_count": category.marks.count() if pk else 0,
         "title": f"Edit category {category.name}" if pk else "New category",
     })
 
