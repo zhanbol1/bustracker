@@ -4,7 +4,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
-from .models import Bus, Mark, Route, validate_in_city
+from .models import Bus, Mark, MarkCategory, Route, validate_in_city
 
 
 class SignUpForm(UserCreationForm):
@@ -91,3 +91,11 @@ class BusForm(forms.ModelForm):
         self.fields["driver"].queryset = free.order_by("username")
         self.fields["driver"].label_from_instance = lambda u: u.username
         self.fields["driver"].empty_label = "— no driver —"
+
+
+class MarkCategoryForm(forms.ModelForm):
+    class Meta:
+        model = MarkCategory
+        fields = ["name", "icon"]
+        widgets = {"icon": forms.TextInput(attrs={"placeholder": "📍", "size": 4})}
+        help_texts = {"icon": "One emoji shown on the map, for example ☕ or 💊."}
