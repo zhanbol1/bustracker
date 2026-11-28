@@ -6,5 +6,6 @@
   {% include "transit/_form_fields.html" %}
   <button class="btn">Save</button>
   <a class="btn ghost" href="{% url 'category_list' %}">Cancel</a>
+  {% if category.pk %}<a class="btn danger" href="{% url 'category_delete' category.pk %}">Delete</a>{% endif %}
 </form>
 {% endblock %}
