@@ -1,0 +1,14 @@
+{% extends "transit/base.html" %}
+{% block title %}Mark categories{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Mark categories</h1>
+  <a class="btn" href="{% url 'category_create' %}">+ New category</a></div>
+<div class="cards">
+{% for c in categories %}
+  <a class="card" href="{% url 'category_update' c.pk %}">
+    <div class="card-icon">{{ c.icon }}</div>
+    <div><b>{{ c.name }}</b><br><small>{{ c.mark_count }} mark{{ c.mark_count|pluralize }}</small></div>
+  </a>
+{% empty %}<p class="empty">No categories yet. Add one so users can place marks.</p>{% endfor %}
+</div>
+{% endblock %}

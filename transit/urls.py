@@ -31,6 +31,11 @@ urlpatterns = [
     path("buses/new/", views.bus_edit, name="bus_create"),
     path("buses/<int:pk>/edit/", views.bus_edit, name="bus_update"),
     path("buses/<int:pk>/delete/", views.bus_delete, name="bus_delete"),
+    # Mark categories (admin only)
+    path("categories/", views.category_list, name="category_list"),
+    path("categories/new/", views.category_edit, name="category_create"),
+    path("categories/<int:pk>/edit/", views.category_edit, name="category_update"),
+    path("categories/<int:pk>/delete/", views.category_delete, name="category_delete"),
     # Sign-up
     path("signup/", views.signup, name="signup"),
 ]
