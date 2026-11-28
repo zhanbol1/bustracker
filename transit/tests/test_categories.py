@@ -77,3 +77,13 @@ class CategoryDeleteTests(CategoryAdminBase):
         r = self.client.get(reverse("category_update", args=[self.cat.pk]))
         self.assertNotContains(r, reverse("category_delete", args=[self.cat.pk]))
         self.assertContains(r, "Used by 1 mark")
+
+
+class CategoriesLinkTests(Base):
+    def test_staff_see_link_on_marks_page(self):
+        self.client.login(username="adm", password="pass12345")
+        self.assertContains(self.client.get(reverse("mark_list")), f'href="{reverse("category_list")}"')
+
+    def test_users_do_not(self):
+        self.client.login(username="u1", password="pass12345")
+        self.assertNotContains(self.client.get(reverse("mark_list")), f'href="{reverse("category_list")}"')
