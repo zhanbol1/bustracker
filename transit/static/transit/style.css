@@ -149,3 +149,10 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 .map-toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1001;
   width: max-content; max-width: min(420px, 90%); padding: 10px 14px; border-radius: 8px;
   background: var(--text); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+.bus-icon.following { outline: 3px solid var(--accent); outline-offset: 2px; transform: scale(1.15); }
+.follow-bar { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 1001;
+  display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 999px;
+  background: var(--card); box-shadow: 0 4px 14px rgba(0,0,0,.2); white-space: nowrap; }
+@media (max-width: 768px) {
+  .follow-bar { bottom: auto; top: 12px; }  /* the stop panel covers the bottom on phones */
+}
