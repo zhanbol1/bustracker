@@ -153,6 +153,7 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 .follow-bar { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 1001;
   display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 999px;
   background: var(--card); box-shadow: 0 4px 14px rgba(0,0,0,.2); white-space: nowrap; }
+.follow-bar[hidden] { display: none; }  /* display: flex above would override [hidden] */
 @media (max-width: 768px) {
   .follow-bar { bottom: auto; top: 12px; }  /* the stop panel covers the bottom on phones */
 }
