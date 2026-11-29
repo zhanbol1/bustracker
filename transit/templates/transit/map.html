@@ -56,13 +56,40 @@ async function toggleRoute(id, btn) {
   const r = await (await fetch(`/api/routes/${id}/`)).json();
   const layer = L.layerGroup().addTo(map);
   const line = L.polyline(r.path, {color: r.color, weight: 5, opacity: .8}).addTo(layer);
-  r.stops.forEach(s => L.circleMarker([s.lat, s.lng], {radius: 5, color: r.color, fillColor: '#fff', fillOpacity: 1})
-    .bindTooltip(esc(s.name)).addTo(layer));
+  // bubblingMouseEvents: false, so a click on a stop doesn't also open "+ Add a mark here"
+  r.stops.forEach(s => bindStopPopup(
+    L.circleMarker([s.lat, s.lng], {radius: 7, weight: 3, color: r.color, fillColor: '#fff', fillOpacity: 1, bubblingMouseEvents: false})
+      .bindTooltip(esc(s.name)).addTo(layer), r.id, s));
   const busLayer = L.layerGroup().addTo(map);
   selected.set(id, {layer, busLayer, route: r, markers: {}});
   btn.classList.add('on');
   map.fitBounds(line.getBounds(), {padding: [30, 30]});
   refreshBuses();
+}
+
+// ---- Stop popup: next arrivals from the ETA API, refreshed while open ----
+const ETA_REFRESH_MS = 10000;
+const fmtDistance = m => m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
+const fmtEta = a => a.eta_s < 60 ? 'arriving' : `${a.eta_min} min`;
+async function stopPopupHtml(routeId, stop) {
+  try {
+    const res = await fetch(`/api/routes/${routeId}/stops/${stop.id}/eta/`);
+    if (!res.ok) throw new Error(res.status);
+    const {arrivals} = await res.json();
+    const rows = arrivals.slice(0, 3).map(a =>
+      `<li><b>${esc(fmtEta(a))}</b> · ${esc(a.plate)} <small>${fmtDistance(a.distance_m)}</small></li>`).join('');
+    return `<div class="stop-popup"><b>${esc(stop.name)}</b>
+      ${rows ? `<ol class="eta-list">${rows}</ol>` : '<p class="empty">No buses on this route right now.</p>'}</div>`;
+  } catch (e) {
+    return `<div class="stop-popup"><b>${esc(stop.name)}</b><p class="empty">Couldn't load arrival times.</p></div>`;
+  }
+}
+function bindStopPopup(marker, routeId, stop) {
+  let timer = null;
+  const update = async () => marker.setPopupContent(await stopPopupHtml(routeId, stop));
+  marker.bindPopup(`<div class="stop-popup"><b>${esc(stop.name)}</b><p class="hint">Loading arrivals…</p></div>`);
+  marker.on('popupopen', () => { update(); timer = setInterval(update, ETA_REFRESH_MS); });
+  marker.on('popupclose', () => clearInterval(timer));
 }
 
 // ---- Buses: poll the server every 3 seconds ----

@@ -134,3 +134,9 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 .driver-status.wait { background: #e0ecff; }
 .driver-status.warn { background: #fef3c7; color: #78350f; }
 .driver-status.error { background: #fee2e2; color: #7f1d1d; }
+
+/* ---- Map: stop arrivals, locate me, follow a bus ---- */
+.stop-popup { min-width: 180px; }
+.eta-list { margin: 6px 0 0; padding-left: 20px; }
+.eta-list li { margin-bottom: 2px; }
+.eta-list small { color: var(--muted); }
