@@ -90,7 +90,8 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
   .two-col { grid-template-columns: 1fr; }
   .editor-map { height: 380px; }
   .map-layout { position: relative; }
-  #map { position: absolute; inset: 0; }
+  /* only the full-screen home map; other pages have a #map inside the normal page flow */
+  .map-layout #map { position: absolute; inset: 0; }
   .panel { position: absolute; left: 0; right: 0; bottom: 0; width: auto; max-height: 50%; border-right: 0;
     border-radius: 16px 16px 0 0; box-shadow: 0 -4px 20px rgba(0,0,0,.15); z-index: 600; transition: max-height .25s; }
   .panel.collapsed { max-height: 44px; overflow: hidden; }
