@@ -134,3 +134,26 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 .driver-status.wait { background: #e0ecff; }
 .driver-status.warn { background: #fef3c7; color: #78350f; }
 .driver-status.error { background: #fee2e2; color: #7f1d1d; }
+
+/* ---- Map: stop arrivals, locate me, follow a bus ---- */
+.stop-popup { min-width: 180px; }
+.eta-list { margin: 6px 0 0; padding-left: 20px; }
+.eta-list li { margin-bottom: 2px; }
+.eta-list small { color: var(--muted); }
+.locate-btn { width: 34px; height: 34px; background: #fff; border: 2px solid rgba(0,0,0,.2); border-radius: 4px;
+  font-size: 20px; line-height: 1; cursor: pointer; color: var(--text); }
+.locate-btn:hover { background: #f4f4f4; }
+.locate-btn.busy { color: var(--accent); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .4 } }
+.map-layout { position: relative; }
+.map-toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1001;
+  width: max-content; max-width: min(420px, 90%); padding: 10px 14px; border-radius: 8px;
+  background: var(--text); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+.bus-icon.following { outline: 3px solid var(--accent); outline-offset: 2px; transform: scale(1.15); }
+.follow-bar { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 1001;
+  display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 999px;
+  background: var(--card); box-shadow: 0 4px 14px rgba(0,0,0,.2); white-space: nowrap; }
+.follow-bar[hidden] { display: none; }  /* display: flex above would override [hidden] */
+@media (max-width: 768px) {
+  .follow-bar { bottom: auto; top: 12px; }  /* the stop panel covers the bottom on phones */
+}

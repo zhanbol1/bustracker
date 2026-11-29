@@ -23,6 +23,9 @@
   </div>
 </aside>
 <div id="map"></div>
+<div id="mapToast" class="map-toast" role="status" aria-live="polite" hidden></div>
+<div id="followBar" class="follow-bar" hidden><span id="followText"></span>
+  <button type="button" class="linklike" id="followStop">Stop following</button></div>
 {% endblock %}
 
 {% block scripts %}
@@ -51,18 +54,46 @@ let t; document.getElementById('routeSearch').oninput = e => { clearTimeout(t); 
 async function toggleRoute(id, btn) {
   if (selected.has(id)) {
     const s = selected.get(id); map.removeLayer(s.layer); map.removeLayer(s.busLayer);
+    if (following && following.routeId === id) stopFollowing();
     selected.delete(id); btn.classList.remove('on'); return;
   }
   const r = await (await fetch(`/api/routes/${id}/`)).json();
   const layer = L.layerGroup().addTo(map);
   const line = L.polyline(r.path, {color: r.color, weight: 5, opacity: .8}).addTo(layer);
-  r.stops.forEach(s => L.circleMarker([s.lat, s.lng], {radius: 5, color: r.color, fillColor: '#fff', fillOpacity: 1})
-    .bindTooltip(esc(s.name)).addTo(layer));
+  // bubblingMouseEvents: false, so a click on a stop doesn't also open "+ Add a mark here"
+  r.stops.forEach(s => bindStopPopup(
+    L.circleMarker([s.lat, s.lng], {radius: 7, weight: 3, color: r.color, fillColor: '#fff', fillOpacity: 1, bubblingMouseEvents: false})
+      .bindTooltip(esc(s.name)).addTo(layer), r.id, s));
   const busLayer = L.layerGroup().addTo(map);
-  selected.set(id, {layer, busLayer, route: r, markers: {}});
+  selected.set(id, {layer, busLayer, route: r, markers: {}, online: {}});
   btn.classList.add('on');
   map.fitBounds(line.getBounds(), {padding: [30, 30]});
   refreshBuses();
+}
+
+// ---- Stop popup: next arrivals from the ETA API, refreshed while open ----
+const ETA_REFRESH_MS = 10000;
+const fmtDistance = m => m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
+const fmtEta = a => a.eta_s < 60 ? 'arriving' : `${a.eta_min} min`;
+async function stopPopupHtml(routeId, stop) {
+  try {
+    const res = await fetch(`/api/routes/${routeId}/stops/${stop.id}/eta/`);
+    if (!res.ok) throw new Error(res.status);
+    const {arrivals} = await res.json();
+    const rows = arrivals.slice(0, 3).map(a =>
+      `<li><b>${esc(fmtEta(a))}</b> · ${esc(a.plate)} <small>${fmtDistance(a.distance_m)}</small></li>`).join('');
+    return `<div class="stop-popup"><b>${esc(stop.name)}</b>
+      ${rows ? `<ol class="eta-list">${rows}</ol>` : '<p class="empty">No buses on this route right now.</p>'}</div>`;
+  } catch (e) {
+    return `<div class="stop-popup"><b>${esc(stop.name)}</b><p class="empty">Couldn't load arrival times.</p></div>`;
+  }
+}
+function bindStopPopup(marker, routeId, stop) {
+  let timer = null;
+  const update = async () => marker.setPopupContent(await stopPopupHtml(routeId, stop));
+  marker.bindPopup(`<div class="stop-popup"><b>${esc(stop.name)}</b><p class="hint">Loading arrivals…</p></div>`);
+  marker.on('popupopen', () => { update(); timer = setInterval(update, ETA_REFRESH_MS); });
+  marker.on('popupclose', () => clearInterval(timer));
 }
 
 // ---- Buses: poll the server every 3 seconds ----
@@ -76,14 +107,48 @@ async function refreshBuses() {
     const seen = new Set();
     buses.forEach(b => {
       seen.add(b.bus_id);
-      const m = s.markers[b.bus_id];
-      if (m) m.setLatLng([b.lat, b.lng]);
-      else s.markers[b.bus_id] = L.marker([b.lat, b.lng], {icon: busIcon(s.route.number, s.route.color, b.online)})
-        .bindTooltip(`Route ${esc(s.route.number)} · ${esc(b.plate)}`).addTo(s.busLayer);
+      let m = s.markers[b.bus_id];
+      if (m) {
+        m.setLatLng([b.lat, b.lng]);
+        if (s.online[b.bus_id] !== b.online) { m.setIcon(busIcon(s.route.number, s.route.color, b.online)); markFollowed(); }
+      } else {
+        m = s.markers[b.bus_id] = L.marker([b.lat, b.lng], {icon: busIcon(s.route.number, s.route.color, b.online)})
+          .bindTooltip(`Route ${esc(s.route.number)} · ${esc(b.plate)} · click to follow`).addTo(s.busLayer)
+          .on('click', () => following && following.busId === b.bus_id ? stopFollowing() : startFollowing(id, b));
+      }
+      s.online[b.bus_id] = b.online;
+      if (following && following.busId === b.bus_id) map.panTo([b.lat, b.lng]);
     });
-    for (const busId in s.markers) if (!seen.has(+busId)) { s.busLayer.removeLayer(s.markers[busId]); delete s.markers[busId]; }
+    for (const busId in s.markers) if (!seen.has(+busId)) {
+      s.busLayer.removeLayer(s.markers[busId]); delete s.markers[busId];
+      if (following && following.busId === +busId) { stopFollowing(); toast('The bus you followed went off the map.'); }
+    }
   }
 }
+
+// ---- Follow a bus: click it to keep it in the middle; drag the map or click it again to stop ----
+let following = null;  // {routeId, busId}
+function followedMarker() {
+  return following && selected.get(following.routeId)?.markers[following.busId];
+}
+function markFollowed() {
+  document.querySelectorAll('.bus-icon.following').forEach(el => el.classList.remove('following'));
+  followedMarker()?.getElement()?.querySelector('.bus-icon').classList.add('following');
+}
+function startFollowing(routeId, bus) {
+  following = {routeId, busId: bus.bus_id};
+  document.getElementById('followText').textContent = `Following ${bus.plate}`;
+  document.getElementById('followBar').hidden = false;
+  map.setView(followedMarker().getLatLng(), Math.max(map.getZoom(), 16));
+  markFollowed();
+}
+function stopFollowing() {
+  following = null;
+  document.getElementById('followBar').hidden = true;
+  markFollowed();
+}
+document.getElementById('followStop').onclick = stopFollowing;
+map.on('dragstart', () => following && stopFollowing());
 setInterval(refreshBuses, 3000);
 // disable the smooth animation while zooming, otherwise buses "slide" after a zoom
 map.on('zoomstart', () => map.getContainer().classList.add('no-anim'));
@@ -111,6 +176,46 @@ map.on('click', e => {
   L.popup().setLatLng(e.latlng)
     .setContent(`<a class="btn small" href="/marks/new/?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}">+ Add a mark here</a>`)
     .openOn(map);
+});
+
+// ---- Short messages over the map ----
+let toastTimer;
+function toast(text) {
+  const el = document.getElementById('mapToast');
+  el.textContent = text; el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 5000);
+}
+
+// ---- Locate me ----
+const meLayer = L.layerGroup().addTo(map);
+const LocateControl = L.Control.extend({
+  options: {position: 'topleft'},
+  onAdd() {
+    const btn = L.DomUtil.create('button', 'locate-btn leaflet-bar');
+    btn.type = 'button'; btn.title = 'Show my location'; btn.setAttribute('aria-label', 'Show my location');
+    btn.textContent = '◎';
+    L.DomEvent.disableClickPropagation(btn);
+    btn.onclick = () => {
+      if (!window.isSecureContext) return toast('Your location only works over HTTPS.');
+      btn.classList.add('busy');
+      map.locate({setView: true, maxZoom: 16, enableHighAccuracy: true, timeout: 15000});
+    };
+    return btn;
+  },
+});
+const locateBtn = new LocateControl().addTo(map).getContainer();
+map.on('locationfound', e => {
+  locateBtn.classList.remove('busy');
+  if (following) stopFollowing();  // the map just moved to the user
+  meLayer.clearLayers();
+  L.circle(e.latlng, {radius: e.accuracy, weight: 1, color: '#2563eb', fillOpacity: .1, interactive: false}).addTo(meLayer);
+  L.circleMarker(e.latlng, {radius: 7, weight: 2, color: '#fff', fillColor: '#2563eb', fillOpacity: 1})
+    .bindTooltip('You are here').addTo(meLayer);
+});
+map.on('locationerror', e => {
+  locateBtn.classList.remove('busy');
+  toast(e.code === 1 ? 'Location permission denied. Allow it in your browser settings to see where you are.'
+                     : "Couldn't find your location. Try again outside or with GPS on.");
 });
 
 // ---- Mobile panel: collapse / expand ----
