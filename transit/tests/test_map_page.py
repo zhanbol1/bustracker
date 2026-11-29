@@ -1,3 +1,8 @@
+import re
+from pathlib import Path
+
+from django.conf import settings
+from django.test import TestCase
 from django.urls import reverse
 
 from .base import Base
@@ -20,3 +25,13 @@ class MapPageTests(Base):
         self.assertContains(self.page, 'id="mapToast"')
         self.assertContains(self.page, 'id="followBar"')
         self.assertContains(self.page, "LocateControl")
+
+
+class PhoneLayoutTests(TestCase):
+    """Issue #15: on phones the full-screen map rule covered forms on every page with a map."""
+
+    def test_full_screen_map_rule_only_targets_home_map(self):
+        css = Path(settings.BASE_DIR, "transit/static/transit/style.css").read_text(encoding="utf-8")
+        unscoped = re.findall(r"(?m)^\s*#map\s*\{[^}]*position:\s*absolute", css)
+        self.assertEqual(unscoped, [], "use .map-layout #map so editor and form maps stay in the page flow")
+        self.assertRegex(css, r"\.map-layout #map\s*\{[^}]*position:\s*absolute")
