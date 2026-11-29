@@ -140,3 +140,12 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 .eta-list { margin: 6px 0 0; padding-left: 20px; }
 .eta-list li { margin-bottom: 2px; }
 .eta-list small { color: var(--muted); }
+.locate-btn { width: 34px; height: 34px; background: #fff; border: 2px solid rgba(0,0,0,.2); border-radius: 4px;
+  font-size: 20px; line-height: 1; cursor: pointer; color: var(--text); }
+.locate-btn:hover { background: #f4f4f4; }
+.locate-btn.busy { color: var(--accent); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .4 } }
+.map-layout { position: relative; }
+.map-toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1001;
+  width: max-content; max-width: min(420px, 90%); padding: 10px 14px; border-radius: 8px;
+  background: var(--text); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.2); }

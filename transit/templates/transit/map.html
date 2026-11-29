@@ -23,6 +23,7 @@
   </div>
 </aside>
 <div id="map"></div>
+<div id="mapToast" class="map-toast" role="status" aria-live="polite" hidden></div>
 {% endblock %}
 
 {% block scripts %}
@@ -138,6 +139,45 @@ map.on('click', e => {
   L.popup().setLatLng(e.latlng)
     .setContent(`<a class="btn small" href="/marks/new/?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}">+ Add a mark here</a>`)
     .openOn(map);
+});
+
+// ---- Short messages over the map ----
+let toastTimer;
+function toast(text) {
+  const el = document.getElementById('mapToast');
+  el.textContent = text; el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 5000);
+}
+
+// ---- Locate me ----
+const meLayer = L.layerGroup().addTo(map);
+const LocateControl = L.Control.extend({
+  options: {position: 'topleft'},
+  onAdd() {
+    const btn = L.DomUtil.create('button', 'locate-btn leaflet-bar');
+    btn.type = 'button'; btn.title = 'Show my location'; btn.setAttribute('aria-label', 'Show my location');
+    btn.textContent = '◎';
+    L.DomEvent.disableClickPropagation(btn);
+    btn.onclick = () => {
+      if (!window.isSecureContext) return toast('Your location only works over HTTPS.');
+      btn.classList.add('busy');
+      map.locate({setView: true, maxZoom: 16, enableHighAccuracy: true, timeout: 15000});
+    };
+    return btn;
+  },
+});
+const locateBtn = new LocateControl().addTo(map).getContainer();
+map.on('locationfound', e => {
+  locateBtn.classList.remove('busy');
+  meLayer.clearLayers();
+  L.circle(e.latlng, {radius: e.accuracy, weight: 1, color: '#2563eb', fillOpacity: .1, interactive: false}).addTo(meLayer);
+  L.circleMarker(e.latlng, {radius: 7, weight: 2, color: '#fff', fillColor: '#2563eb', fillOpacity: 1})
+    .bindTooltip('You are here').addTo(meLayer);
+});
+map.on('locationerror', e => {
+  locateBtn.classList.remove('busy');
+  toast(e.code === 1 ? 'Location permission denied. Allow it in your browser settings to see where you are.'
+                     : "Couldn't find your location. Try again outside or with GPS on.");
 });
 
 // ---- Mobile panel: collapse / expand ----
