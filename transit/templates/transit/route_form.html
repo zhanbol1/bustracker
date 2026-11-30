@@ -18,7 +18,8 @@
       <button type="button" class="btn small ghost" id="clear">Clear line</button>
     </div>
     <p class="hint">"Line": click along the streets in the order the bus drives.
-      "Stops": click where a stop is and type its name.</p>
+      "Stops": click where a stop is and type its name.
+      Drag a point or a stop to move it; use ↑ ↓ in the list to change the stop order.</p>
     <div id="map" class="editor-map"></div>
   </div>
 </form>
@@ -53,10 +54,19 @@ function render() {
     .bindTooltip(`${i + 1}. ${esc(s.name)}: drag to move`)
     .on('dragend', e => { [s.lat, s.lng] = toPoint(e.target.getLatLng()); render(); })
     .addTo(stopLayer));
+  const last = stops.length - 1;
   document.getElementById('stopList').innerHTML = stops.length
-    ? stops.map((s, i) => `<li>${esc(s.name)} <button type="button" class="linklike" data-i="${i}">✕</button></li>`).join('')
+    ? stops.map((s, i) => `<li><span><b>${i + 1}.</b> ${esc(s.name)}</span><span class="stop-actions">
+        <button type="button" class="linklike" data-move="-1" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(s.name)} up">↑</button>
+        <button type="button" class="linklike" data-move="1" data-i="${i}" ${i === last ? 'disabled' : ''} aria-label="Move ${esc(s.name)} down">↓</button>
+        <button type="button" class="linklike" data-remove data-i="${i}" aria-label="Remove ${esc(s.name)}">✕</button></span></li>`).join('')
     : '<p class="empty">No stops yet.</p>';
-  document.querySelectorAll('#stopList button').forEach(b => b.onclick = () => { stops.splice(+b.dataset.i, 1); render(); });
+  document.querySelectorAll('#stopList [data-move]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i, j = i + +b.dataset.move;
+    [stops[i], stops[j]] = [stops[j], stops[i]];
+    render();
+  });
+  document.querySelectorAll('#stopList [data-remove]').forEach(b => b.onclick = () => { stops.splice(+b.dataset.i, 1); render(); });
   pathInput.value = JSON.stringify(path);
   stopsInput.value = JSON.stringify(stops);
 }
