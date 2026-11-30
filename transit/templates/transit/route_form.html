@@ -18,7 +18,8 @@
       <button type="button" class="btn small ghost" id="clear">Clear line</button>
     </div>
     <p class="hint">"Line": click along the streets in the order the bus drives.
-      "Stops": click where a stop is and type its name.</p>
+      "Stops": click where a stop is and type its name.
+      Drag a point or a stop to move it; use ↑ ↓ in the list to change the stop order.</p>
     <div id="map" class="editor-map"></div>
   </div>
 </form>
@@ -35,18 +36,37 @@ const map = makeMap('map');
 const line = L.polyline(path, {color: colorInput.value, weight: 5}).addTo(map);
 const vertexLayer = L.layerGroup().addTo(map), stopLayer = L.layerGroup().addTo(map);
 if (path.length > 1) map.fitBounds(line.getBounds(), {padding: [30, 30]});
+const toPoint = ll => [+ll.lat.toFixed(6), +ll.lng.toFixed(6)];
+const vertexIcon = () => L.divIcon({className: 'vertex-handle', iconSize: [16, 16],
+  html: `<span style="border-color:${esc(colorInput.value)}"></span>`});
+const stopIcon = i => L.divIcon({className: 'stop-handle', iconSize: [26, 26], html: `<span>${i + 1}</span>`});
 
 function render() {
   line.setLatLngs(path).setStyle({color: colorInput.value});
   vertexLayer.clearLayers();
-  path.forEach(p => L.circleMarker(p, {radius: 3, color: colorInput.value}).addTo(vertexLayer));
+  // draggable points: the line follows while dragging, the form is updated on drop
+  path.forEach((p, i) => L.marker(p, {icon: vertexIcon(), draggable: true, keyboard: false, title: `Point ${i + 1}: drag to move`})
+    .on('drag', e => { path[i] = toPoint(e.target.getLatLng()); line.setLatLngs(path); })
+    .on('dragend', render)
+    .addTo(vertexLayer));
   stopLayer.clearLayers();
-  stops.forEach((s, i) => L.circleMarker([s.lat, s.lng], {radius: 7, color: '#111', fillColor: '#fff', fillOpacity: 1})
-    .bindTooltip(`${i + 1}. ${esc(s.name)}`).addTo(stopLayer));
+  stops.forEach((s, i) => L.marker([s.lat, s.lng], {icon: stopIcon(i), draggable: true, keyboard: false, zIndexOffset: 500})
+    .bindTooltip(`${i + 1}. ${esc(s.name)}: drag to move`)
+    .on('dragend', e => { [s.lat, s.lng] = toPoint(e.target.getLatLng()); render(); })
+    .addTo(stopLayer));
+  const last = stops.length - 1;
   document.getElementById('stopList').innerHTML = stops.length
-    ? stops.map((s, i) => `<li>${esc(s.name)} <button type="button" class="linklike" data-i="${i}">✕</button></li>`).join('')
+    ? stops.map((s, i) => `<li><span><b>${i + 1}.</b> ${esc(s.name)}</span><span class="stop-actions">
+        <button type="button" class="linklike" data-move="-1" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(s.name)} up">↑</button>
+        <button type="button" class="linklike" data-move="1" data-i="${i}" ${i === last ? 'disabled' : ''} aria-label="Move ${esc(s.name)} down">↓</button>
+        <button type="button" class="linklike" data-remove data-i="${i}" aria-label="Remove ${esc(s.name)}">✕</button></span></li>`).join('')
     : '<p class="empty">No stops yet.</p>';
-  document.querySelectorAll('#stopList button').forEach(b => b.onclick = () => { stops.splice(+b.dataset.i, 1); render(); });
+  document.querySelectorAll('#stopList [data-move]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i, j = i + +b.dataset.move;
+    [stops[i], stops[j]] = [stops[j], stops[i]];
+    render();
+  });
+  document.querySelectorAll('#stopList [data-remove]').forEach(b => b.onclick = () => { stops.splice(+b.dataset.i, 1); render(); });
   pathInput.value = JSON.stringify(path);
   stopsInput.value = JSON.stringify(stops);
 }
