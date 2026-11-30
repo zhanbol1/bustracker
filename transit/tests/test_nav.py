@@ -29,3 +29,8 @@ class NavigationTests(Base):
         self.client.login(username="adm", password="pass12345")
         r = self.client.get(reverse("bus_list"))
         self.assertContains(r, f'<a href="{reverse("bus_list")}" class="active" aria-current="page">Buses</a>', html=True)
+
+    def test_username_links_to_profile(self):
+        self.client.login(username="u1", password="pass12345")
+        r = self.client.get(reverse("profile"))
+        self.assertContains(r, f'<a href="{reverse("profile")}" class="active" aria-current="page">u1</a>', html=True)

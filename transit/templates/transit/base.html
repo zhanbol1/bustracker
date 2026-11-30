@@ -25,8 +25,9 @@
         <a href="{% url 'bus_list' %}"{% if page == 'bus_list' or page == 'bus_create' or page == 'bus_update' %} class="active" aria-current="page"{% endif %}>Buses</a>
         <a href="{% url 'route_create' %}"{% if page == 'route_create' %} class="active" aria-current="page"{% endif %}>+ Route</a>
       {% endif %}
+      <a href="{% url 'profile' %}"{% if page == 'profile' %} class="active" aria-current="page"{% endif %}>{{ user.username }}</a>
       <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}
-        <button class="linklike">Log out ({{ user.username }}{% if user.is_staff %}, admin{% endif %})</button>
+        <button class="linklike">Log out</button>
       </form>
     {% else %}
       <a href="{% url 'login' %}">Log in</a>
