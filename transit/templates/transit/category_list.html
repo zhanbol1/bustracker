@@ -9,6 +9,8 @@
     <div class="card-icon">{{ c.icon }}</div>
     <div><b>{{ c.name }}</b><br><small>{{ c.mark_count }} mark{{ c.mark_count|pluralize }}</small></div>
   </a>
-{% empty %}<p class="empty">No categories yet. Add one so users can place marks.</p>{% endfor %}
+{% empty %}{% url 'category_create' as new_url %}
+  {% include "transit/_empty.html" with icon="🏷️" text="No categories yet. Add one so users can place marks." action_url=new_url action_text="+ New category" %}
+{% endfor %}
 </div>
 {% endblock %}
