@@ -19,6 +19,12 @@
       <small>{% if b.driver %}Driver: {{ b.driver.username }}{% else %}No driver{% endif %}{% if not b.is_active %} · not in service{% endif %}</small>
     </div>
   </a>
-{% empty %}<p class="empty">{% if q or route_id %}No buses match your search.{% else %}No buses yet.{% endif %}</p>{% endfor %}
+{% empty %}
+  {% if q or route_id %}{% url 'bus_list' as clear_url %}
+    {% include "transit/_empty.html" with icon="🔍" text="No buses match your search." action_url=clear_url action_text="Show all buses" %}
+  {% else %}{% url 'bus_create' as new_url %}
+    {% include "transit/_empty.html" with icon="🚌" text="No buses yet." action_url=new_url action_text="+ New bus" %}
+  {% endif %}
+{% endfor %}
 </div>
 {% endblock %}

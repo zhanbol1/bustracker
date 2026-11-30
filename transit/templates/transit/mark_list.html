@@ -30,7 +30,11 @@
     <div><b>{{ m.title }}</b><br><small>{{ m.category.name }} · {{ m.owner.username }} · {{ m.created_at|date:"d.m.Y" }}</small></div>
   </a>
 {% empty %}
-  <p class="empty">{% if mine %}You have no marks yet. Click the map to add your first one.{% else %}Nothing matches your search.{% endif %}</p>
+  {% if mine %}{% url 'map' as map_url %}
+    {% include "transit/_empty.html" with icon="📍" text="You have no marks yet. Click the map to add your first one." action_url=map_url action_text="Open the map" %}
+  {% else %}{% url 'mark_list' as clear_url %}
+    {% include "transit/_empty.html" with icon="🔍" text="Nothing matches your search." action_url=clear_url action_text="Show all marks" %}
+  {% endif %}
 {% endfor %}
 </div>
 {% endblock %}

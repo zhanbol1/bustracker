@@ -13,6 +13,12 @@
     <div class="route-num" style="background:{{ r.color }}">{{ r.number }}</div>
     <div><b>{{ r.name }}</b><br><small>Buses: {{ r.buses.count }}{% if not r.is_active %} · inactive{% endif %}</small></div>
   </a>
-{% empty %}<p class="empty">No routes found.</p>{% endfor %}
+{% empty %}
+  {% if q %}{% url 'route_list' as clear_url %}
+    {% include "transit/_empty.html" with icon="🔍" text="No routes match your search." action_url=clear_url action_text="Show all routes" %}
+  {% else %}{% if user.is_staff %}{% url 'route_create' as new_url %}{% endif %}
+    {% include "transit/_empty.html" with icon="🗺️" text="No routes yet." action_url=new_url action_text="+ New route" %}
+  {% endif %}
+{% endfor %}
 </div>
 {% endblock %}

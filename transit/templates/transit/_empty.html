@@ -1,0 +1,6 @@
+{# Empty list: {% include "transit/_empty.html" with icon="🚌" text="No buses yet." action_url=url action_text="+ New bus" %} #}
+<div class="empty-state">
+  <div class="empty-icon" aria-hidden="true">{{ icon|default:"🔍" }}</div>
+  <p class="empty">{{ text }}</p>
+  {% if action_url %}<a class="btn ghost small" href="{{ action_url }}">{{ action_text }}</a>{% endif %}
+</div>
