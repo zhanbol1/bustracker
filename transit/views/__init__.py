@@ -10,4 +10,5 @@ from .map import map_view  # noqa: F401
 from .marks import (  # noqa: F401
     mark_create, mark_delete, mark_detail, mark_list, mark_update, my_marks,
 )
+from .profile import profile  # noqa: F401
 from .routes import route_delete, route_detail, route_edit, route_list  # noqa: F401

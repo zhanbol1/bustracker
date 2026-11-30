@@ -36,6 +36,8 @@ urlpatterns = [
     path("categories/new/", views.category_edit, name="category_create"),
     path("categories/<int:pk>/edit/", views.category_edit, name="category_update"),
     path("categories/<int:pk>/delete/", views.category_delete, name="category_delete"),
+    # Profile
+    path("profile/", views.profile, name="profile"),
     # Sign-up
     path("signup/", views.signup, name="signup"),
 ]

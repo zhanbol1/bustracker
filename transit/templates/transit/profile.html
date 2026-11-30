@@ -1,0 +1,26 @@
+{% extends "transit/base.html" %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ user.username }}</h1>
+  <span class="meta">{% if user.is_staff %}Admin{% elif bus %}Driver{% else %}User{% endif %} · joined {{ user.date_joined|date:"d.m.Y" }}</span>
+</div>
+
+<div class="cards">
+  <a class="card" href="{% url 'my_marks' %}">
+    <div class="card-icon">📍</div>
+    <div><b>{{ mark_count }} mark{{ mark_count|pluralize }}</b><br>
+      <small>{{ marks_left_today }} of {{ daily_limit }} left today</small></div>
+  </a>
+
+  {% if bus %}
+  <a class="card" href="{% url 'driver' %}">
+    <div class="route-num" style="background:{{ bus.route.color }}">{{ bus.route.number }}</div>
+    <div><b>Your bus: {{ bus.plate }}</b><br>
+      <small>{{ bus.route.name }}{% if not bus.is_active %} · not in service{% endif %}</small><br>
+      <small>{% if last_position %}Last position sent {{ last_position.recorded_at|timesince }} ago{% else %}No position sent yet{% endif %}</small></div>
+  </a>
+  {% endif %}
+</div>
+{% if not bus and not user.is_staff %}<p class="hint">Drivers see their bus here once an admin assigns them to one.</p>{% endif %}
+{% endblock %}
