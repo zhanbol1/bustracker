@@ -16,9 +16,13 @@ class MarkService:
     def __init__(self, user):
         self.user = user
 
-    def _check_daily_limit(self):
+    def marks_left_today(self):
+        """How many marks the user may still create in the last 24 hours (rule 1)."""
         since = timezone.now() - timedelta(days=1)
-        if Mark.objects.filter(owner=self.user, created_at__gte=since).count() >= self.DAILY_LIMIT:
+        return max(self.DAILY_LIMIT - Mark.objects.filter(owner=self.user, created_at__gte=since).count(), 0)
+
+    def _check_daily_limit(self):
+        if self.marks_left_today() == 0:
             raise ValidationError(f"You can create at most {self.DAILY_LIMIT} marks per day.")
 
     def _check_duplicate(self, mark):
