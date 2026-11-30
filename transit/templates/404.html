@@ -1,0 +1,13 @@
+{% extends "transit/base.html" %}
+{% block title %}Page not found{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="error-code">404</div>
+  <h1>This page doesn't exist</h1>
+  <p class="meta">The link may be old, or the route, bus or mark was deleted.</p>
+  <p class="error-actions">
+    <a class="btn" href="{% url 'map' %}">Back to the map</a>
+    <a class="btn ghost" href="{% url 'route_list' %}">All routes</a>
+  </p>
+</div>
+{% endblock %}
