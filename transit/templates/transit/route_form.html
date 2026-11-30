@@ -35,11 +35,18 @@ const map = makeMap('map');
 const line = L.polyline(path, {color: colorInput.value, weight: 5}).addTo(map);
 const vertexLayer = L.layerGroup().addTo(map), stopLayer = L.layerGroup().addTo(map);
 if (path.length > 1) map.fitBounds(line.getBounds(), {padding: [30, 30]});
+const toPoint = ll => [+ll.lat.toFixed(6), +ll.lng.toFixed(6)];
+const vertexIcon = () => L.divIcon({className: 'vertex-handle', iconSize: [16, 16],
+  html: `<span style="border-color:${esc(colorInput.value)}"></span>`});
 
 function render() {
   line.setLatLngs(path).setStyle({color: colorInput.value});
   vertexLayer.clearLayers();
-  path.forEach(p => L.circleMarker(p, {radius: 3, color: colorInput.value}).addTo(vertexLayer));
+  // draggable points: the line follows while dragging, the form is updated on drop
+  path.forEach((p, i) => L.marker(p, {icon: vertexIcon(), draggable: true, keyboard: false, title: `Point ${i + 1}: drag to move`})
+    .on('drag', e => { path[i] = toPoint(e.target.getLatLng()); line.setLatLngs(path); })
+    .on('dragend', render)
+    .addTo(vertexLayer));
   stopLayer.clearLayers();
   stops.forEach((s, i) => L.circleMarker([s.lat, s.lng], {radius: 7, color: '#111', fillColor: '#fff', fillOpacity: 1})
     .bindTooltip(`${i + 1}. ${esc(s.name)}`).addTo(stopLayer));
