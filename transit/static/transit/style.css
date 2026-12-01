@@ -397,3 +397,7 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
   .leaflet-bottom.leaflet-right { top: 88px; bottom: auto; }  /* keep the OSM attribution visible above the sheet */
   .follow-bar, .map-toast { top: 96px; bottom: auto; }
 }
+
+/* ---- Route lines: partly see-through, and overlapping routes mix their colours ---- */
+/* multiply darkens where lines overlap, so a street shared by two routes stands out; on the light map it keeps colours clear */
+.route-line { mix-blend-mode: multiply; }

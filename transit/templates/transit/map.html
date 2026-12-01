@@ -111,7 +111,8 @@ async function toggleRoute(id, btn) {
   }
   const r = await (await fetch(`/api/routes/${id}/`)).json();
   const layer = L.layerGroup().addTo(map);
-  const line = L.polyline(r.path, {color: r.color, weight: 6, opacity: .9}).addTo(layer);
+  // see-through lines that mix where routes share a street (.route-line in style.css)
+  const line = L.polyline(r.path, {color: r.color, weight: 7, opacity: .55, className: 'route-line'}).addTo(layer);
   // bubblingMouseEvents: false, so a click on a stop doesn't also open "+ Add a mark here"
   r.stops.forEach(s => bindStopPopup(
     L.circleMarker([s.lat, s.lng], {radius: 7, weight: 3, color: r.color, fillColor: '#fff', fillOpacity: 1, bubblingMouseEvents: false})
