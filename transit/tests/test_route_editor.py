@@ -47,3 +47,14 @@ class RouteEditorTests(Base):
         self.assertTrue(r.context["form"].errors)
         self.route.refresh_from_db()
         self.assertEqual(self.route.path, PATH)
+
+    def test_editor_has_selection_tools(self):
+        r = self.client.get(reverse("route_update", args=[self.route.pk]))
+        for element_id in ["selectionBar", "selectBetween", "deleteSelected", "deselect", "reverse", "undo"]:
+            self.assertContains(r, f'id="{element_id}"')
+
+    def test_line_after_deleting_points_still_needs_two(self):
+        # deleting almost every point in the editor must still be caught by the server
+        r = self.save([[41.43, 75.97]], [])
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.context["form"].errors)
