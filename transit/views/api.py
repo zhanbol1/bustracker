@@ -8,14 +8,18 @@ from django.views.decorators.http import require_POST
 
 from ..models import Bus, Route, Stop
 from ..services import BusTrackingService, ETACalculator, location_provider
+from ..services.routes import summarize
 from .marks import filter_marks
 from .routes import search_routes
 
 
 def api_routes(request):
     q = request.GET.get("q", "").strip()
-    data = [{"id": r.id, "number": r.number, "name": r.name, "color": r.color}
-            for r in search_routes(q)]
+    data = []
+    for r in search_routes(q):
+        s = summarize(r, location_provider)
+        data.append({"id": r.id, "number": r.number, "name": r.name, "color": r.color,
+                     "buses_live": s.live, "buses_offline": s.offline, "stops": s.stop_count})
     return JsonResponse({"routes": data})
 
 
