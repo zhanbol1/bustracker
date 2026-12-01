@@ -1,24 +1,43 @@
 {% extends "transit/base.html" %}
-{% block body_class %}fullscreen{% endblock %}
+{% load transit_ui %}
+{% block body_class %}fullscreen map-page{% endblock %}
 {% block main_class %}map-layout{% endblock %}
 {% block content %}
+{# On desktop everything below is the side panel; on phones the panel's parts float over the map (see style.css) #}
 <aside class="panel" id="panel">
-  <button class="panel-handle" id="panelToggle" aria-label="Collapse panel">▾ Routes and marks</button>
-  <div class="panel-body">
-    <h2>Route</h2>
-    <input type="search" id="routeSearch" placeholder="Number, name or stop…">
-    <div id="routeList" class="route-list"></div>
+  <div class="panel-search">
+    <a class="logo" href="{% url 'map' %}" aria-label="BusTracker">{% icon "bus" %}</a>
+    <label class="panel-label" for="routeSearch">Find a route</label>
+    <label class="search-field">{% icon "search" %}
+      <input type="search" id="routeSearch" placeholder="Number, name or stop" autocomplete="off">
+    </label>
+  </div>
 
-    <h2>Marks</h2>
-    <label class="switch"><input type="checkbox" id="marksToggle" checked> Show marks</label>
-    <select id="categoryFilter">
-      <option value="">All categories</option>
-      {% for c in categories %}<option value="{{ c.id }}">{{ c }}</option>{% endfor %}
-    </select>
+  <div class="panel-sheet">
+    <div id="routeSummary" class="route-summary" hidden></div>
+    <div class="panel-head"><h2>Routes</h2><span class="meta" id="routeCount"></span></div>
+    <div id="routeList" class="route-list"></div>
+  </div>
+
+  <div class="panel-marks">
+    <div class="panel-head">
+      <h2>Marks</h2>
+      <label class="toggle"><input type="checkbox" id="marksToggle" checked><span aria-hidden="true"></span><span class="sr-only">Show marks</span></label>
+    </div>
+    <div class="chips" id="categoryChips">
+      <button type="button" class="chip on" data-category="">All</button>
+      {% for c in categories %}{% if c.mark_count %}
+        <button type="button" class="chip" data-category="{{ c.id }}" style="{{ c|category_vars }}">{% category_tile c "chip-icon" %}{{ c.name }}</button>
+      {% endif %}{% endfor %}
+    </div>
+  </div>
+
+  <div class="panel-cta">
     {% if user.is_authenticated %}
-      <p class="hint">Click the map to add a mark.</p>
+      <p>Spotted a useful place? Click the map to pin it for everyone.</p>
     {% else %}
-      <p class="hint"><a href="{% url 'login' %}">Log in</a> or <a href="{% url 'signup' %}">sign up</a> to add your own marks.</p>
+      <p>Spotted a useful place? Log in to pin it for everyone.</p>
+      <a class="btn" href="{% url 'login' %}">Log in</a> <a class="btn ghost" href="{% url 'signup' %}">Sign up</a>
     {% endif %}
   </div>
 </aside>
@@ -29,45 +48,80 @@
 {% endblock %}
 
 {% block scripts %}
+{{ map_ui|json_script:"mapUi" }}
 <script>
 const IS_AUTH = {{ user.is_authenticated|yesno:"true,false" }};
+const UI = JSON.parse(document.getElementById('mapUi').textContent);
 const map = makeMap('map');
-const selected = new Map();          // routeId -> {layer, busLayer}
+const selected = new Map();          // routeId -> {layer, busLayer, route, markers, online}
+let routeInfo = {};                  // routeId -> latest row from /api/routes/
+let lastSelected = null;             // the route shown in the summary card
 const marksLayer = L.layerGroup().addTo(map);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const params = new URLSearchParams(location.search);
 
-// ---- Route list with search ----
-async function loadRoutes(q = '') {
+// ---- Route list with search and live status ----
+function statusText(r) {
+  if (!r.buses_live && !r.buses_offline) return 'No buses running now';
+  return [r.buses_live && `${r.buses_live} bus${r.buses_live > 1 ? 'es' : ''} live`,
+          r.buses_offline && `${r.buses_offline} offline`].filter(Boolean).join(' · ');
+}
+let query = '';
+async function loadRoutes(q = query) {
+  query = q;
   const res = await fetch('/api/routes/?q=' + encodeURIComponent(q));
   const {routes} = await res.json();
+  routes.forEach(r => routeInfo[r.id] = r);
+  document.getElementById('routeCount').textContent = `${routes.length} in Naryn`;
   const list = document.getElementById('routeList');
   if (!routes.length) { list.innerHTML = '<p class="empty">No routes found.</p>'; return; }
   list.innerHTML = routes.map(r => `
-    <button class="route-chip ${selected.has(r.id) ? 'on' : ''}" data-id="${r.id}" style="--c:${esc(r.color)}">
-      <b>${esc(r.number)}</b> ${esc(r.name)}
+    <button type="button" class="route-chip ${selected.has(r.id) ? 'on' : ''}" data-id="${r.id}" style="--c:${esc(r.color)}" aria-pressed="${selected.has(r.id)}">
+      <span class="route-num" style="background:${esc(r.color)}">${esc(r.number)}</span>
+      <span class="route-chip-text"><b>${esc(r.name)}</b><small>${esc(statusText(r))}</small></span>
+      <span class="dot ${r.buses_live ? 'live' : ''}" aria-hidden="true"></span>
     </button>`).join('');
   list.querySelectorAll('.route-chip').forEach(b => b.onclick = () => toggleRoute(+b.dataset.id, b));
+  renderSummary();
 }
 let t; document.getElementById('routeSearch').oninput = e => { clearTimeout(t); t = setTimeout(() => loadRoutes(e.target.value), 250); };
+setInterval(() => loadRoutes(), 15000);  // keep the live / offline counts fresh
+
+// ---- Summary card of the last chosen route (bottom of the map; top of the sheet on phones) ----
+function renderSummary() {
+  const el = document.getElementById('routeSummary');
+  const r = lastSelected && selected.has(lastSelected) && routeInfo[lastSelected];
+  el.hidden = !r;
+  if (!r) return;
+  el.innerHTML = `<span class="route-num" style="background:${esc(r.color)}">${esc(r.number)}</span>
+    <span class="route-summary-text"><b>${esc(r.name)}</b><small>${esc(statusText(r))}</small></span>
+    <span class="legend"><span><i class="live"></i>Live</span><span><i></i>Offline &gt; 2 min</span></span>
+    <span class="status ${r.buses_live ? 'live' : ''}">${r.buses_live ? 'Live' : 'No buses'}</span>`;
+}
 
 // ---- Show / hide a route ----
 async function toggleRoute(id, btn) {
   if (selected.has(id)) {
     const s = selected.get(id); map.removeLayer(s.layer); map.removeLayer(s.busLayer);
     if (following && following.routeId === id) stopFollowing();
-    selected.delete(id); btn.classList.remove('on'); return;
+    selected.delete(id); btn?.classList.remove('on'); btn?.setAttribute('aria-pressed', 'false');
+    if (lastSelected === id) lastSelected = [...selected.keys()].pop() ?? null;
+    renderSummary();
+    return;
   }
   const r = await (await fetch(`/api/routes/${id}/`)).json();
   const layer = L.layerGroup().addTo(map);
-  const line = L.polyline(r.path, {color: r.color, weight: 5, opacity: .8}).addTo(layer);
+  const line = L.polyline(r.path, {color: r.color, weight: 6, opacity: .9}).addTo(layer);
   // bubblingMouseEvents: false, so a click on a stop doesn't also open "+ Add a mark here"
   r.stops.forEach(s => bindStopPopup(
     L.circleMarker([s.lat, s.lng], {radius: 7, weight: 3, color: r.color, fillColor: '#fff', fillOpacity: 1, bubblingMouseEvents: false})
       .bindTooltip(esc(s.name)).addTo(layer), r.id, s));
   const busLayer = L.layerGroup().addTo(map);
   selected.set(id, {layer, busLayer, route: r, markers: {}, online: {}});
-  btn.classList.add('on');
-  map.fitBounds(line.getBounds(), {padding: [30, 30]});
+  lastSelected = id;
+  btn?.classList.add('on'); btn?.setAttribute('aria-pressed', 'true');
+  map.fitBounds(line.getBounds(), {padding: [40, 40]});
+  renderSummary();
   refreshBuses();
 }
 
@@ -98,8 +152,8 @@ function bindStopPopup(marker, routeId, stop) {
 
 // ---- Buses: poll the server every 3 seconds ----
 function busIcon(number, color, online) {
-  return L.divIcon({className: 'bus-marker', iconSize: [34, 22],
-    html: `<div class="bus-icon ${online ? '' : 'offline'}" style="background:${esc(color)}">${esc(number)}</div>`});
+  return L.divIcon({className: 'bus-marker', iconSize: [58, 30], iconAnchor: [29, 15],
+    html: `<div class="bus-icon ${online ? '' : 'offline'}" style="background:${online ? esc(color) : '#8a8d86'}">${UI.bus}<span>${esc(number)}</span></div>`});
 }
 async function refreshBuses() {
   for (const [id, s] of selected) {
@@ -154,20 +208,30 @@ setInterval(refreshBuses, 3000);
 map.on('zoomstart', () => map.getContainer().classList.add('no-anim'));
 map.on('zoomend', () => setTimeout(() => map.getContainer().classList.remove('no-anim'), 50));
 
-// ---- Marks ----
+// ---- Marks: white pins in their category colour, filtered by the chips ----
+let markCategory = '';
+const markMarkers = {};
+function markIcon(m) {
+  const st = UI.categories[m.category] || {};
+  return L.divIcon({className: '', iconSize: [36, 36],
+    html: `<div class="mark-icon" style="--cat:${esc(st.color || '#55594f')}">${st.svg || esc(m.icon)}</div>`});
+}
 async function loadMarks() {
   marksLayer.clearLayers();
   if (!document.getElementById('marksToggle').checked) return;
-  const cat = document.getElementById('categoryFilter').value;
-  const {marks} = await (await fetch('/api/marks/?category=' + cat)).json();
-  marks.forEach(m => L.marker([m.lat, m.lng], {icon: L.divIcon({className: '', iconSize: [28, 28], html: `<div class="mark-icon">${esc(m.icon)}</div>`})})
+  const {marks} = await (await fetch('/api/marks/?category=' + markCategory)).json();
+  marks.forEach(m => markMarkers[m.id] = L.marker([m.lat, m.lng], {icon: markIcon(m)})
     .bindPopup(`<b>${esc(m.title)}</b><br><small>${esc(m.category)} · ${esc(m.owner)}</small>
       ${m.description ? '<p>' + esc(m.description) + '</p>' : ''}
       <a href="/marks/${m.id}/">Details</a>${m.can_edit ? ` · <a href="/marks/${m.id}/edit/">Edit</a>` : ''}`)
     .addTo(marksLayer));
 }
 document.getElementById('marksToggle').onchange = loadMarks;
-document.getElementById('categoryFilter').onchange = loadMarks;
+document.querySelectorAll('#categoryChips .chip').forEach(chip => chip.onclick = () => {
+  document.querySelectorAll('#categoryChips .chip').forEach(c => c.classList.toggle('on', c === chip));
+  markCategory = chip.dataset.category;
+  loadMarks();
+});
 
 // ---- Map click: create a mark (logged-in users only) ----
 map.on('click', e => {
@@ -191,9 +255,9 @@ const meLayer = L.layerGroup().addTo(map);
 const LocateControl = L.Control.extend({
   options: {position: 'topleft'},
   onAdd() {
-    const btn = L.DomUtil.create('button', 'locate-btn leaflet-bar');
+    const btn = L.DomUtil.create('button', 'locate-btn');
     btn.type = 'button'; btn.title = 'Show my location'; btn.setAttribute('aria-label', 'Show my location');
-    btn.textContent = '◎';
+    btn.innerHTML = UI.locate;
     L.DomEvent.disableClickPropagation(btn);
     btn.onclick = () => {
       if (!window.isSecureContext) return toast('Your location only works over HTTPS.');
@@ -218,12 +282,13 @@ map.on('locationerror', e => {
                      : "Couldn't find your location. Try again outside or with GPS on.");
 });
 
-// ---- Mobile panel: collapse / expand ----
-document.getElementById('panelToggle').onclick = () => {
-  document.getElementById('panel').classList.toggle('collapsed');
-  setTimeout(() => map.invalidateSize(), 250);
-};
-
-loadRoutes(); loadMarks();
+// ---- Links from other pages: /?route=<id> shows a route, /?mark=<id> opens a mark ----
+(async () => {
+  await Promise.all([loadRoutes(), loadMarks()]);
+  const routeId = +params.get('route');
+  if (routeId && routeInfo[routeId]) toggleRoute(routeId, document.querySelector(`.route-chip[data-id="${routeId}"]`));
+  const mark = markMarkers[+params.get('mark')];
+  if (mark) { map.setView(mark.getLatLng(), 17); mark.openPopup(); }
+})();
 </script>
 {% endblock %}

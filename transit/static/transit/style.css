@@ -119,15 +119,7 @@ a.card:hover { border-color: var(--line-strong); box-shadow: var(--shadow); }
 /* ---- Map home page ---- */
 body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 .map-layout { display: flex; height: calc(100vh - var(--topbar-h)); height: calc(100dvh - var(--topbar-h) - var(--tabbar-h)); }
-.panel { width: 360px; flex-shrink: 0; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; z-index: 500; }
-.panel-body { padding: 8px 24px 24px; }
-.panel-handle { display: none; }
 #map { flex: 1; background: #ece8df; }
-.route-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.route-chip { text-align: left; background: #fff; border: 1px solid var(--line); border-left: 6px solid var(--c);
-  border-radius: var(--radius-sm); padding: 10px 14px; cursor: pointer; font: inherit; color: var(--text); }
-.route-chip.on { border-color: var(--ink); border-left-color: var(--c); box-shadow: 0 0 0 1px var(--ink); }
-.switch { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 /* warm the OSM tiles a little so they sit with the paper background */
 .leaflet-tile-pane { filter: sepia(.18) saturate(.85) brightness(1.02); }
 .leaflet-container { font-family: var(--font); }
@@ -135,11 +127,7 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 .leaflet-bar a { width: 40px !important; height: 40px !important; line-height: 40px !important; color: var(--text) !important; border-color: var(--line) !important; }
 .leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: var(--shadow); }
 
-.bus-icon { color: #fff; font: 800 12px/22px var(--font-display); text-align: center; border-radius: 999px; border: 2px solid #fff;
-  box-shadow: 0 2px 6px rgba(0,0,0,.3); transition: transform .3s; }
 .bus-icon.offline { filter: grayscale(1); opacity: .6; }
-.mark-icon { font-size: 18px; line-height: 30px; text-align: center; background: #fff; border-radius: 50%;
-  width: 30px; height: 30px; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
 /* smooth bus movement between updates */
 .bus-marker { transition: transform 2.8s linear; }
 .leaflet-zoom-anim .bus-marker, .no-anim .bus-marker { transition: none; }
@@ -169,11 +157,6 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
   .cards { grid-template-columns: 1fr; }
   /* only the full-screen home map; other pages have a #map inside the normal page flow */
   .map-layout #map { position: absolute; inset: 0; }
-  .panel { position: absolute; left: 0; right: 0; bottom: 0; width: auto; max-height: 50%; border-right: 0;
-    border-radius: 20px 20px 0 0; box-shadow: 0 -4px 20px rgba(0,0,0,.15); z-index: 600; transition: max-height .25s; background: var(--card); }
-  .panel.collapsed { max-height: 44px; overflow: hidden; }
-  .panel-handle { display: block; width: 100%; height: 44px; border: 0; background: none; font: 600 14px var(--font); cursor: pointer;
-    position: sticky; top: 0; background: var(--card); color: var(--text); }
 }
 
 /* ---- Driver page ---- */
@@ -193,7 +176,7 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 .eta-list li { margin-bottom: 2px; }
 .eta-list small { color: var(--muted); }
 .locate-btn { display: grid; place-items: center; width: 40px; height: 40px; background: #fff; border: 0; border-radius: 14px;
-  box-shadow: var(--shadow); font-size: 20px; line-height: 1; cursor: pointer; color: var(--text); }
+  box-shadow: var(--shadow); font-size: 20px; line-height: 1; cursor: pointer; color: var(--text); margin-top: 12px !important; }
 .locate-btn:hover { background: #f7f5f0; }
 .locate-btn.busy { color: var(--blue); animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: .4 } }
@@ -205,9 +188,6 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
   display: flex; gap: 12px; align-items: center; padding: 10px 18px; border-radius: 999px;
   background: var(--card); box-shadow: var(--shadow); white-space: nowrap; }
 .follow-bar[hidden] { display: none; }  /* display: flex above would override [hidden] */
-@media (max-width: 768px) {
-  .follow-bar { bottom: auto; top: 12px; }  /* the stop panel covers the bottom on phones */
-}
 
 /* ---- Error pages and empty states ---- */
 .error-page { max-width: 520px; margin: 40px auto; text-align: center; }
@@ -330,4 +310,84 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
   .hero-art { display: none; }
   .auth-main { padding: 8px 20px 32px; }
   .auth-nav { display: none; }  /* the tab bar has these on phones */
+}
+
+/* ---- Map page: side panel on desktop; floating search + bottom sheet on phones ---- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.panel { width: 380px; flex-shrink: 0; display: flex; flex-direction: column; gap: 32px; padding: 28px 24px;
+  background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; z-index: 500; }
+.panel-search .logo { display: none; }
+.panel-label { display: block; margin-bottom: 8px; color: var(--muted); font-size: .92rem; font-weight: 600; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.panel-head h2 { margin: 0; font-size: 1.4rem; }
+.route-list { display: flex; flex-direction: column; gap: 10px; }
+.route-chip { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; text-align: left; cursor: pointer;
+  background: #fff; border: 1px solid var(--line); border-radius: 16px; font: inherit; color: var(--text); }
+.route-chip:hover { border-color: var(--line-strong); }
+.route-chip.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.route-chip .route-num { min-width: 48px; height: 48px; font-size: 1.3rem; }
+.route-chip-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.route-chip-text b { font-weight: 600; font-size: 1.05rem; }
+.route-chip-text small { color: var(--muted); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #cfcabf; flex-shrink: 0; }
+.dot.live { background: var(--ok); }
+.toggle { position: relative; display: inline-block; width: 52px; height: 30px; cursor: pointer; }
+.toggle input { position: absolute; opacity: 0; }
+.toggle span[aria-hidden] { position: absolute; inset: 0; border-radius: 999px; background: var(--line-strong); transition: background .2s; }
+.toggle span[aria-hidden]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+.toggle input:checked + span { background: var(--ink); }
+.toggle input:checked + span::after { transform: translateX(22px); }
+.toggle input:focus-visible + span { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.panel-cta { margin-top: auto; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+.panel-cta p { margin: 0 0 14px; }
+.route-summary { position: absolute; left: calc(380px + 24px); bottom: 24px; z-index: 900; max-width: calc(100% - 380px - 48px);
+  display: flex; align-items: center; gap: 16px; padding: 16px 22px 16px 16px; background: #fff; border-radius: 22px; box-shadow: var(--shadow); }
+.route-summary[hidden] { display: none; }
+.route-summary .route-num { min-width: 58px; height: 58px; font-size: 1.6rem; }
+.route-summary-text { display: flex; flex-direction: column; min-width: 0; }
+.route-summary-text b { font-size: 1.2rem; font-weight: 600; }
+.route-summary-text small { color: var(--muted); font-size: .95rem; }
+.legend { display: flex; gap: 18px; padding-left: 18px; border-left: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: #8a8d86; }
+.legend i.live { background: var(--blue); }
+.route-summary .status { display: none; }
+.bus-icon { display: flex; align-items: center; justify-content: center; gap: 4px; height: 30px; padding: 0 10px; border-radius: 999px;
+  border: 2px solid #fff; color: #fff; font: 800 14px/1 var(--font-display); font-stretch: 125%; box-shadow: 0 2px 8px rgba(0,0,0,.3); transition: transform .3s; }
+.bus-icon .icon { width: 16px; height: 16px; }
+.mark-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #fff;
+  border: 3px solid var(--cat); color: var(--cat); font-size: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.mark-icon .icon { width: 18px; height: 18px; }
+.leaflet-top.leaflet-left { top: 12px; left: 12px; }
+
+@media (max-width: 768px) {
+  .map-page { --topbar-h: 0px; }
+  .map-page .topbar { display: none; }
+  .panel { display: contents; }  /* its parts are placed over the map one by one */
+  .panel-search { position: absolute; top: 16px; left: 16px; right: 92px; z-index: 1001; display: flex; align-items: center; gap: 8px;
+    padding: 8px; background: #fff; border-radius: 20px; box-shadow: var(--shadow); }
+  .panel-search .logo { display: grid; flex-shrink: 0; }
+  .panel-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .panel-search .search-field .icon { display: none; }
+  .panel-search .search-field input { border: 0; padding: 10px 8px; border-radius: 12px; }
+  .panel-search .search-field input:focus { box-shadow: none; }
+  .panel-marks, .panel-cta { display: none; }
+  .panel-sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1001; padding: 10px 16px 14px;
+    background: #fff; border-radius: 24px 24px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.12); }
+  .panel-sheet::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: var(--line-strong); }
+  .panel-sheet .panel-head { display: none; }
+  .route-summary { position: static; max-width: none; padding: 0 0 14px; box-shadow: none; border-radius: 0; }
+  .route-summary .route-num { min-width: 52px; height: 52px; font-size: 1.4rem; }
+  .route-summary .legend { display: none; }
+  .route-summary .status { display: inline-flex; margin-left: auto; }
+  .route-list { flex-direction: row; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+  .route-chip { flex-shrink: 0; width: auto; gap: 10px; padding: 5px 16px 5px 5px; border-radius: 999px; }
+  .route-chip .route-num { min-width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 1rem; }
+  .route-chip-text small, .route-chip .dot { display: none; }
+  .route-chip-text b { white-space: nowrap; }
+  .leaflet-control-zoom { display: none; }
+  .leaflet-top.leaflet-left { left: auto; right: 16px; top: 16px; }
+  .locate-btn { width: 60px; height: 60px; border-radius: 20px; margin-top: 0 !important; }
+  .leaflet-bottom.leaflet-right { top: 88px; bottom: auto; }  /* keep the OSM attribution visible above the sheet */
+  .follow-bar, .map-toast { top: 96px; bottom: auto; }
 }
