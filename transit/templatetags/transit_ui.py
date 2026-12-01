@@ -38,3 +38,38 @@ def icon(name, css_class=""):
         '<svg class="icon {}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{}</svg>',
         css_class, mark_safe(ICONS[name]),
     )
+
+
+# Mark categories get a colour and an icon by name, so admins can still add any category:
+# names that match nothing keep their emoji on a neutral tile.
+CATEGORY_STYLES = [
+    (("park", "garden", "парк"), "tree", "#2f6b2f", "#e3efdf"),
+    (("cafe", "café", "coffee", "кафе"), "coffee", "#8a4a1c", "#f4e6da"),
+    (("atm", "bank", "банк"), "card", "#2349d6", "#e2e8fb"),
+    (("pharmacy", "apteka", "аптека"), "cross", "#c2202f", "#f9e2e4"),
+    (("shop", "store", "market", "магазин"), "bag", "#7a3fc2", "#ede4f9"),
+]
+DEFAULT_CATEGORY_STYLE = {"icon": None, "color": "#55594f", "tint": "#ebe7de"}
+
+
+def category_style(category):
+    name = category.name.lower()
+    for words, icon_name, color, tint in CATEGORY_STYLES:
+        if any(w in name for w in words):
+            return {"icon": icon_name, "color": color, "tint": tint}
+    return dict(DEFAULT_CATEGORY_STYLE)
+
+
+@register.filter
+def category_vars(category):
+    """CSS variables for a category's colours: style="{{ cat|category_vars }}"."""
+    st = category_style(category)
+    return f"--cat: {st['color']}; --cat-tint: {st['tint']}"
+
+
+@register.simple_tag
+def category_tile(category, css_class="cat-tile"):
+    """Square tile with the category icon (or its emoji) in the category colours."""
+    st = category_style(category)
+    inner = icon(st["icon"]) if st["icon"] else category.icon
+    return format_html('<span class="{}" style="{}">{}</span>', css_class, category_vars(category), inner)

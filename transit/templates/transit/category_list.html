@@ -1,4 +1,5 @@
 {% extends "transit/base.html" %}
+{% load transit_ui %}
 {% block title %}Mark categories{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Mark categories</h1>
@@ -6,7 +7,7 @@
 <div class="cards">
 {% for c in categories %}
   <a class="card" href="{% url 'category_update' c.pk %}">
-    <div class="card-icon">{{ c.icon }}</div>
+    {% category_tile c %}
     <div><b>{{ c.name }}</b><br><small>{{ c.mark_count }} mark{{ c.mark_count|pluralize }}</small></div>
   </a>
 {% empty %}{% url 'category_create' as new_url %}
