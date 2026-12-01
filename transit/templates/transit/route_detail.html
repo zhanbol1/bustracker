@@ -20,6 +20,6 @@
 {{ route.path|json_script:"path" }}
 <script>
   const map = makeMap('map'); const path = JSON.parse(document.getElementById('path').textContent);
-  if (path.length > 1) map.fitBounds(L.polyline(path, {color: '{{ route.color }}', weight: 5}).addTo(map).getBounds(), {padding: [20, 20]});
+  if (path.length > 1) map.fitBounds(L.polyline(path, {color: '{{ route.color }}', weight: 6, opacity: .55, className: 'route-line'}).addTo(map).getBounds(), {padding: [20, 20]});
 </script>
 {% endblock %}
