@@ -7,7 +7,8 @@ from django.urls import reverse
 
 from ..forms import RouteForm
 from ..models import Route
-from ..services.routes import RouteService
+from ..services import location_provider
+from ..services.routes import RouteService, summarize
 
 staff_required = user_passes_test(lambda u: u.is_staff)
 
@@ -23,7 +24,8 @@ def search_routes(q, include_inactive=False):
 def route_list(request):
     q = request.GET.get("q", "").strip()
     routes = search_routes(q, include_inactive=request.user.is_staff)
-    return render(request, "transit/route_list.html", {"routes": routes, "q": q})
+    summaries = [summarize(r, location_provider) for r in routes]
+    return render(request, "transit/route_list.html", {"summaries": summaries, "q": q})
 
 
 def route_detail(request, pk):

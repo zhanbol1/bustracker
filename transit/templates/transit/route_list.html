@@ -1,17 +1,41 @@
 {% extends "transit/base.html" %}
+{% load transit_ui %}
 {% block title %}Routes{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Routes</h1>
-  {% if user.is_staff %}<a class="btn" href="{% url 'route_create' %}">+ New route</a>{% endif %}</div>
-<form class="filters" method="get">
-  <input type="search" name="q" value="{{ q }}" placeholder="Number, name or stop">
-  <button class="btn">Search</button>
-</form>
-<div class="cards">
-{% for r in routes %}
-  <a class="card" href="{% url 'route_detail' r.pk %}">
-    <div class="route-num" style="background:{{ r.color }}">{{ r.number }}</div>
-    <div><b>{{ r.name }}</b><br><small>Buses: {{ r.buses.count }}{% if not r.is_active %} · inactive{% endif %}</small></div>
+<div class="page-head">
+  <div>
+    <h1>Routes</h1>
+    <p class="lede">Every bus line in Naryn. Pick one to see it on the map.</p>
+  </div>
+  <form class="head-search" method="get" role="search">
+    <label class="search-field">{% icon "search" %}
+      <input type="search" name="q" value="{{ q }}" placeholder="Number, name or stop" aria-label="Search routes">
+    </label>
+    <button class="btn">Search</button>
+    {% if user.is_staff %}<a class="btn ghost" href="{% url 'route_create' %}">{% icon "plus" %}New route</a>{% endif %}
+  </form>
+</div>
+<div class="cards route-cards">
+{% for s in summaries %}
+  <a class="card route-card" href="{% url 'route_detail' s.route.pk %}" style="--c: {{ s.route.color }}">
+    <div class="route-card-head">
+      <span class="route-num" style="background:{{ s.route.color }}">{{ s.route.number }}</span>
+      <div class="route-card-title"><b>{{ s.route.name }}</b>{% if s.subtitle %}<small>{{ s.subtitle }}</small>{% endif %}</div>
+      {% icon "chevron-right" "chev" %}
+    </div>
+    {% if s.stop_marks %}
+    <div class="line-diagram" aria-hidden="true">
+      {% for p in s.stop_marks %}<span class="ld-stop" style="left: {{ p|stringformat:'.1f' }}%"></span>{% endfor %}
+      {% for p in s.bus_marks %}<span class="ld-bus" style="left: {{ p|stringformat:'.1f' }}%"></span>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="route-card-foot">
+      {% if s.live %}<span class="status live">{{ s.live }} bus{{ s.live|pluralize:"es" }} live</span>
+      {% elif s.offline %}<span class="status">{{ s.offline }} offline</span>
+      {% else %}<span class="status">No buses now</span>{% endif %}
+      {% if not s.route.is_active %}<span class="status">Inactive</span>{% endif %}
+      <span class="meta">{{ s.stop_count }} stop{{ s.stop_count|pluralize }}</span>
+    </div>
   </a>
 {% empty %}
   {% if q %}{% url 'route_list' as clear_url %}
