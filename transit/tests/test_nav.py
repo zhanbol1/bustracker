@@ -4,10 +4,15 @@ from .base import Base
 
 
 class NavigationTests(Base):
-    def test_menu_button_is_rendered(self):
+    def test_phone_tab_bar_is_rendered(self):
         r = self.client.get(reverse("route_list"))
-        self.assertContains(r, 'class="nav-toggle"')
-        self.assertContains(r, 'aria-controls="site-nav"')
+        self.assertContains(r, '<nav class="tabbar" aria-label="Main">')
+        self.assertContains(r, f'<a href="{reverse("login")}"')  # guests get a Log in tab
+
+    def test_tab_bar_me_tab_for_users(self):
+        self.client.login(username="u1", password="pass12345")
+        r = self.client.get(reverse("profile"))
+        self.assertContains(r, f'<a href="{reverse("profile")}" class="active"><svg', count=1)
 
     def test_current_page_is_highlighted(self):
         r = self.client.get(reverse("route_list"))
