@@ -28,12 +28,12 @@
 {# every page from the top menu, so phones (bottom tab bar only) can reach them too #}
 <h2>Account</h2>
 <div class="account-links">
-  <a href="{% url 'my_marks' %}">{% icon "pin" %}My marks{% icon "chevron-right" %}</a>
-  {% if bus %}<a href="{% url 'driver' %}">{% icon "steering" %}Driver page{% icon "chevron-right" %}</a>{% endif %}
+  <a href="{% url 'my_marks' %}">{% icon "pin" %}My marks{% icon "chevron-right" "chev" %}</a>
+  {% if bus %}<a href="{% url 'driver' %}">{% icon "steering" %}Driver page{% icon "chevron-right" "chev" %}</a>{% endif %}
   {% if user.is_staff %}
-    <a href="{% url 'bus_list' %}">{% icon "bus" %}Buses{% icon "chevron-right" %}</a>
-    <a href="{% url 'category_list' %}">{% icon "settings" %}Mark categories{% icon "chevron-right" %}</a>
-    <a href="{% url 'route_create' %}">{% icon "route" %}New route{% icon "chevron-right" %}</a>
+    <a href="{% url 'bus_list' %}">{% icon "bus" %}Buses{% icon "chevron-right" "chev" %}</a>
+    <a href="{% url 'category_list' %}">{% icon "settings" %}Mark categories{% icon "chevron-right" "chev" %}</a>
+    <a href="{% url 'route_create' %}">{% icon "route" %}New route{% icon "chevron-right" "chev" %}</a>
   {% endif %}
   <form method="post" action="{% url 'logout' %}">{% csrf_token %}
     <button>{% icon "logout" %}Log out</button>
