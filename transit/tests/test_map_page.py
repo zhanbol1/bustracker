@@ -5,6 +5,8 @@ from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 
+from transit.models import Mark
+
 from .base import Base
 
 
@@ -35,3 +37,26 @@ class PhoneLayoutTests(TestCase):
         unscoped = re.findall(r"(?m)^\s*#map\s*\{[^}]*position:\s*absolute", css)
         self.assertEqual(unscoped, [], "use .map-layout #map so editor and form maps stay in the page flow")
         self.assertRegex(css, r"\.map-layout #map\s*\{[^}]*position:\s*absolute")
+
+
+class MapDesignTests(Base):
+    def test_panel_parts_and_ui_data(self):
+        Mark.objects.create(owner=self.user, category=self.cat, title="Coffee", lat=41.43, lng=75.99)
+        r = self.client.get(reverse("map"))
+        self.assertContains(r, 'id="routeSummary"')
+        self.assertContains(r, 'id="mapUi"')                          # icons and category colours for the script
+        self.assertContains(r, f'data-category="{self.cat.pk}"')     # a chip for each category that has marks
+        self.assertIn("Cafe", r.context["map_ui"]["categories"])
+
+    def test_empty_categories_have_no_chip(self):
+        self.assertNotContains(self.client.get(reverse("map")), f'data-category="{self.cat.pk}"')
+
+    def test_guest_sees_log_in_card_and_user_does_not(self):
+        self.assertContains(self.client.get(reverse("map")), "Log in to pin it for everyone.")
+        self.client.login(username="u1", password="pass12345")
+        self.assertContains(self.client.get(reverse("map")), "Click the map to pin it for everyone.")
+
+    def test_links_from_other_pages_are_handled(self):
+        r = self.client.get(reverse("map"))
+        self.assertContains(r, "params.get('route')")
+        self.assertContains(r, "params.get('mark')")
