@@ -12,7 +12,7 @@ python -m venv venv
 venv\Scripts\activate             # Windows
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py load_demo        # demo routes, buses, users and marks
+python manage.py load_demo        # real Naryn routes + demo buses, users and marks
 python manage.py runserver
 ```
 
@@ -23,6 +23,7 @@ Next time you only need to activate `venv` and run `python manage.py runserver`.
 |---|---|---|
 | Guest | — | view the map, routes, buses and marks |
 | User | `aibek` / `demo12345` (or sign up) | + create marks, edit and delete **their own** |
+| Driver | `driver` / `demo12345` | + share the location of bus `06 KG 101 NRN` on `/driver/` |
 | Admin | `admin` / `admin12345` | + edit and delete any mark, create and edit routes on the map |
 
 Tests: `python manage.py test transit`
@@ -79,4 +80,6 @@ In `transit/services/__init__.py`, replace `MockProvider()` with `DriverGPSProvi
 a driver page that sends points to `BusPosition` using `navigator.geolocation.watchPosition`.
 This only works over HTTPS.
 
-The demo route coordinates are approximate.
+The routes come from `transit/fixtures/naryn.json`: real Naryn routes traced over the streets in the route
+editor. After editing them, export again with
+`python manage.py dumpdata transit.route transit.stop transit.routestop --indent 2 -o transit/fixtures/naryn.json`.
