@@ -12,6 +12,7 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
 {% with page=request.resolver_match.url_name %}
+{% block topbar %}
 <header class="topbar">
   <a class="brand" href="{% url 'map' %}"><span class="logo">{% icon "bus" %}</span><span class="brand-name">BusTracker</span></a>
   <span class="city-pill">Naryn</span>
@@ -40,6 +41,7 @@
     {% endif %}
   </div>
 </header>
+{% endblock %}
 {# on phones the main menu moves to a tab bar at the bottom; the rest lives on the profile page #}
 <nav class="tabbar" aria-label="Main">
   <a href="{% url 'map' %}"{% if page == 'map' %} class="active"{% endif %}>{% icon "map" %}Map</a>
