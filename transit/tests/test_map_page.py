@@ -60,3 +60,17 @@ class MapDesignTests(Base):
         r = self.client.get(reverse("map"))
         self.assertContains(r, "params.get('route')")
         self.assertContains(r, "params.get('mark')")
+
+
+class RouteLineStyleTests(Base):
+    """Overlapping routes should stay visible: lines are see-through and blend."""
+
+    def test_map_and_detail_use_see_through_lines(self):
+        for url in [reverse("map"), reverse("route_detail", args=[self.route.pk])]:
+            r = self.client.get(url)
+            self.assertContains(r, "opacity: .55")
+            self.assertContains(r, "className: 'route-line'")
+
+    def test_route_lines_blend(self):
+        css = Path(settings.BASE_DIR, "transit/static/transit/style.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.route-line\s*\{\s*mix-blend-mode:\s*multiply")
