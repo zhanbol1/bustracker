@@ -1,7 +1,11 @@
 """Fills the database with demo data: python manage.py load_demo
 
-Route coordinates are approximate, for demonstration only.
+Routes come from transit/fixtures/naryn.json: real Naryn routes traced in the route editor and
+exported with `python manage.py dumpdata transit.route transit.stop transit.routestop --indent 2`.
+Buses, users and marks are demo data.
 """
+import json
+from pathlib import Path
 
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
@@ -10,32 +14,24 @@ from django.db import transaction
 from transit.models import Bus, Mark, MarkCategory, Route
 from transit.services.routes import RouteService
 
-ROUTES = [
-    {
-        "number": "1", "name": "West — Center — East", "color": "#2563eb",
-        "path": [[41.4335, 75.9400], [41.4330, 75.9550], [41.4322, 75.9700], [41.4310, 75.9850],
-                 [41.4300, 75.9950], [41.4290, 76.0100], [41.4275, 76.0250], [41.4260, 76.0400]],
-        "stops": [("West District", 41.4335, 75.9400), ("West Street 2", 41.4322, 75.9700),
-                  ("Center", 41.4300, 75.9950), ("East Street 1", 41.4290, 76.0100),
-                  ("East District", 41.4260, 76.0400)],
-        "buses": ["06 KG 101 ABC", "06 KG 102 ABC", "06 KG 103 ABC"],
-    },
-    {
-        "number": "2", "name": "Center — North District", "color": "#db2777",
-        "path": [[41.4300, 75.9950], [41.4330, 75.9960], [41.4360, 75.9980], [41.4395, 76.0000],
-                 [41.4420, 76.0040]],
-        "stops": [("Center", 41.4300, 75.9950), ("North Street", 41.4360, 75.9980),
-                  ("North District", 41.4420, 76.0040)],
-        "buses": ["06 KG 201 ABC", "06 KG 202 ABC"],
-    },
-    {
-        "number": "3", "name": "Center — South Bank", "color": "#16a34a",
-        "path": [[41.4300, 75.9950], [41.4270, 75.9930], [41.4240, 75.9900], [41.4210, 75.9850]],
-        "stops": [("Center", 41.4300, 75.9950), ("Bridge area", 41.4255, 75.9915),
-                  ("South Bank", 41.4210, 75.9850)],
-        "buses": ["06 KG 301 ABC"],
-    },
-]
+FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "naryn.json"
+BUSES_PER_ROUTE = 2
+
+
+def read_fixture(path=FIXTURE):
+    """Routes from a dumpdata file, each with its ordered stops (if the file has any)."""
+    objects = json.loads(Path(path).read_text(encoding="utf-8"))
+    by_model = {}
+    for obj in objects:
+        by_model.setdefault(obj["model"], {})[obj["pk"]] = obj["fields"]
+    stops = by_model.get("transit.stop", {})
+    route_stops = sorted(by_model.get("transit.routestop", {}).values(), key=lambda rs: rs["order"])
+    routes = []
+    for pk, fields in by_model.get("transit.route", {}).items():
+        ordered = [stops[rs["stop"]] for rs in route_stops if rs["route"] == pk]
+        routes.append({**fields, "stops": [{"name": st["name"], "lat": st["lat"], "lng": st["lng"]} for st in ordered]})
+    return sorted(routes, key=lambda r: r["number"])
+
 
 CATEGORIES = [("Cafe", "☕"), ("Pharmacy", "💊"), ("ATM", "🏧"), ("Shop", "🛒"), ("Park", "🌳")]
 
@@ -59,13 +55,26 @@ class Command(BaseCommand):
         if created:
             user.set_password("demo12345"); user.save()
 
-        for data in ROUTES:
+        driver, created = User.objects.get_or_create(username="driver")
+        if created:
+            driver.set_password("demo12345"); driver.save()
+
+        routes = read_fixture()
+        for data in routes:
             route, _ = Route.objects.update_or_create(
-                number=data["number"], defaults={"name": data["name"], "color": data["color"], "path": data["path"]})
-            RouteService.save(route, [{"name": n, "lat": la, "lng": ln} for n, la, ln in data["stops"]])
-            for i, plate in enumerate(data["buses"]):
+                number=data["number"],
+                defaults={"name": data["name"], "color": data["color"], "path": data["path"], "is_active": data["is_active"]})
+            RouteService.save(route, data["stops"])
+            for i in range(BUSES_PER_ROUTE):
                 Bus.objects.update_or_create(
-                    plate=plate, defaults={"route": route, "mock_offset": i / len(data["buses"])})
+                    plate=f"06 KG {data['number']}0{i + 1} NRN",
+                    defaults={"route": route, "mock_offset": i / BUSES_PER_ROUTE})
+
+        # the driver page needs a user assigned to a bus
+        first_bus = Bus.objects.filter(route__number=routes[0]["number"]).order_by("plate").first() if routes else None
+        if first_bus and not Bus.objects.filter(driver=driver).exists():
+            first_bus.driver = driver
+            first_bus.save()
 
         cats = {name: MarkCategory.objects.get_or_create(name=name, defaults={"icon": icon})[0]
                 for name, icon in CATEGORIES}
@@ -74,4 +83,4 @@ class Command(BaseCommand):
                                        defaults={"category": cats[cat], "description": desc, "lat": lat, "lng": lng})
 
         self.stdout.write(self.style.SUCCESS(
-            "Done. Admin: admin / admin12345 · User: aibek / demo12345"))
+            "Done. Admin: admin / admin12345 · User: aibek / demo12345 · Driver: driver / demo12345"))
