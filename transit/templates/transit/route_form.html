@@ -14,10 +14,20 @@
       <span>Mode:</span>
       <label><input type="radio" name="mode" value="line" checked> Line</label>
       <label><input type="radio" name="mode" value="stops"> Stops</label>
-      <button type="button" class="btn small ghost" id="undo">↶ Undo point</button>
+      <button type="button" class="btn small ghost" id="undo">↶ Undo</button>
+      <button type="button" class="btn small ghost" id="reverse">⇄ Reverse</button>
       <button type="button" class="btn small ghost" id="clear">Clear line</button>
     </div>
+    <div class="selection-bar" id="selectionBar" hidden>
+      <span id="selectionInfo"></span>
+      <button type="button" class="btn small ghost" id="selectBetween">Select all between</button>
+      <button type="button" class="btn small danger" id="deleteSelected">Delete selected</button>
+      <button type="button" class="linklike" id="deselect">Deselect</button>
+    </div>
     <p class="hint">"Line": click along the streets in the order the bus drives.
+      Click a point to select it: with one point selected, new clicks continue the line from there
+      (from the first point the line grows backwards). Select several points to delete them;
+      "Select all between" fills in everything between the first and last selected point.
       "Stops": click where a stop is and type its name.
       Drag a point or a stop to move it; use ↑ ↓ in the list to change the stop order.</p>
     <div id="map" class="editor-map"></div>
@@ -37,15 +47,27 @@ const line = L.polyline(path, {color: colorInput.value, weight: 5}).addTo(map);
 const vertexLayer = L.layerGroup().addTo(map), stopLayer = L.layerGroup().addTo(map);
 if (path.length > 1) map.fitBounds(line.getBounds(), {padding: [30, 30]});
 const toPoint = ll => [+ll.lat.toFixed(6), +ll.lng.toFixed(6)];
-const vertexIcon = () => L.divIcon({className: 'vertex-handle', iconSize: [16, 16],
-  html: `<span style="border-color:${esc(colorInput.value)}"></span>`});
+const vertexIcon = i => L.divIcon({iconSize: [16, 16],
+  className: 'vertex-handle' + (selection.has(i) ? ' selected' : '') + (anchor() === i ? ' anchor' : ''),
+  html: `<span style="--c:${esc(colorInput.value)}"></span>`});
+
+// ---- Selection and history ----
+let selection = new Set();               // indexes of selected line points
+const history = [];                      // earlier versions of the line, for Undo
+const remember = () => { history.push(JSON.stringify(path)); if (history.length > 200) history.shift(); };
+// with exactly one point selected, new points are drawn from that point
+const anchor = () => selection.size === 1 ? [...selection][0] : null;
+function toggleSelect(i) { selection.has(i) ? selection.delete(i) : selection.add(i); render(); }
 const stopIcon = i => L.divIcon({className: 'stop-handle', iconSize: [26, 26], html: `<span>${i + 1}</span>`});
 
 function render() {
   line.setLatLngs(path).setStyle({color: colorInput.value});
   vertexLayer.clearLayers();
   // draggable points: the line follows while dragging, the form is updated on drop
-  path.forEach((p, i) => L.marker(p, {icon: vertexIcon(), draggable: true, keyboard: false, title: `Point ${i + 1}: drag to move`})
+  path.forEach((p, i) => L.marker(p, {icon: vertexIcon(i), draggable: true, keyboard: false,
+      zIndexOffset: selection.has(i) ? 400 : 0, title: `Point ${i + 1}: click to select, drag to move`})
+    .on('click', () => toggleSelect(i))
+    .on('dragstart', remember)
     .on('drag', e => { path[i] = toPoint(e.target.getLatLng()); line.setLatLngs(path); })
     .on('dragend', render)
     .addTo(vertexLayer));
@@ -69,16 +91,58 @@ function render() {
   document.querySelectorAll('#stopList [data-remove]').forEach(b => b.onclick = () => { stops.splice(+b.dataset.i, 1); render(); });
   pathInput.value = JSON.stringify(path);
   stopsInput.value = JSON.stringify(stops);
+  renderSelectionBar();
+}
+
+function renderSelectionBar() {
+  const a = anchor();
+  document.getElementById('selectionBar').hidden = selection.size === 0;
+  document.getElementById('selectionInfo').textContent = a === null
+    ? `${selection.size} points selected`
+    : `Point ${a + 1} selected · new clicks ${a === 0 && path.length > 1 ? 'extend the line from its start' : 'continue from here'}`;
+  document.getElementById('selectBetween').hidden = selection.size < 2;
 }
 
 map.on('click', e => {
   const pt = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
-  if (document.querySelector('input[name=mode]:checked').value === 'line') path.push(pt);
-  else { const name = prompt('Stop name:'); if (name && name.trim()) stops.push({name: name.trim(), lat: pt[0], lng: pt[1]}); }
+  if (document.querySelector('input[name=mode]:checked').value === 'line') {
+    remember();
+    const a = anchor();
+    if (a === null) path.push(pt);                                                  // no selection: add at the end
+    else if (a === 0 && path.length > 1) { path.unshift(pt); selection = new Set([0]); }  // grow from the start
+    else { path.splice(a + 1, 0, pt); selection = new Set([a + 1]); }               // continue after the point
+  } else { const name = prompt('Stop name:'); if (name && name.trim()) stops.push({name: name.trim(), lat: pt[0], lng: pt[1]}); }
   render();
 });
-document.getElementById('undo').onclick = () => { path.pop(); render(); };
-document.getElementById('clear').onclick = () => { if (confirm('Delete the whole line?')) { path = []; render(); } };
+document.getElementById('undo').onclick = () => {
+  if (!history.length) return;
+  path = JSON.parse(history.pop()); selection.clear(); render();
+};
+document.getElementById('reverse').onclick = () => {
+  remember();
+  path.reverse();
+  selection = new Set([...selection].map(i => path.length - 1 - i));
+  render();
+};
+document.getElementById('clear').onclick = () => {
+  if (confirm('Delete the whole line?')) { remember(); path = []; selection.clear(); render(); }
+};
+document.getElementById('selectBetween').onclick = () => {
+  const from = Math.min(...selection), to = Math.max(...selection);
+  for (let i = from; i <= to; i++) selection.add(i);
+  render();
+};
+document.getElementById('deleteSelected').onclick = () => {
+  remember();
+  path = path.filter((_, i) => !selection.has(i));
+  selection.clear(); render();
+};
+document.getElementById('deselect').onclick = () => { selection.clear(); render(); };
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, select')) return;
+  if (e.key === 'Escape' && selection.size) { selection.clear(); render(); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selection.size) { e.preventDefault(); document.getElementById('deleteSelected').click(); }
+});
 colorInput.oninput = render;
 render();
 </script>
