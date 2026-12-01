@@ -1,0 +1,54 @@
+{% extends "transit/base.html" %}
+{% load transit_ui %}
+{# split screen for Log in and Sign up: brand panel on the left, form on the right #}
+{% block body_class %}auth{% endblock %}
+{% block main_class %}auth-layout{% endblock %}
+{% block topbar %}{% endblock %}
+{% block content %}
+<section class="auth-hero">
+  <a class="brand" href="{% url 'map' %}"><span class="logo">{% icon "bus" %}</span><span class="brand-name">BusTracker</span></a>
+  <p class="hero-title">Every Naryn bus, on one&nbsp;map.</p>
+  <p class="hero-text">See where buses are right now, find a route by number or stop, and pin useful places for everyone.</p>
+  <svg class="hero-art" viewBox="0 0 520 190" aria-hidden="true">
+    <path d="M0 120 78 52l52 34 66-78 66 62 60-42 70 60 54-38 74 48v92H0z" fill="#1d4537"/>
+    <path d="M196 8 182 25l12-4 14 10z" fill="#d7ddd8"/>
+    <path d="M0 150 95 106l78 36 98-56 102 50 82-38 65 26v66H0z" fill="#245341"/>
+    <path d="M17 168c45-5 100-12 145-20 35-5 70-10 100-10s65 2 105 4c40 1 78-3 128-17" fill="none" stroke="#f2c14e" stroke-width="5" stroke-linecap="round"/>
+    <g fill="#13352c" stroke="#f2c14e" stroke-width="4">
+      <circle cx="17" cy="168" r="8"/><circle cx="162" cy="148" r="8"/><circle cx="315" cy="138" r="8"/>
+      <circle cx="410" cy="143" r="8"/><circle cx="500" cy="126" r="8"/>
+    </g>
+    <rect x="225" y="134" width="46" height="30" rx="15" fill="#f2c14e" stroke="#13352c" stroke-width="3"/>
+    <g transform="translate(238 139) scale(.85)" fill="none" stroke="#13352c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 18v3M16 18v3"/>
+    </g>
+  </svg>
+</section>
+<section class="auth-main">
+  <nav class="auth-nav" aria-label="Main">
+    <a href="{% url 'map' %}">Map</a><a href="{% url 'route_list' %}">Routes</a><a href="{% url 'mark_list' %}">Marks</a>
+  </nav>
+  <div class="auth-form">
+    {% block auth_form %}{% endblock %}
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Show / Hide for password fields
+  document.querySelectorAll('.auth-form input[type=password]').forEach(input => {
+    const wrap = document.createElement('span'); wrap.className = 'password-field';
+    input.replaceWith(wrap); wrap.append(input);
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'linklike'; btn.textContent = 'Show';
+    btn.setAttribute('aria-label', 'Show password');
+    btn.onclick = () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    };
+    wrap.append(btn);
+  });
+</script>
+{% endblock %}
