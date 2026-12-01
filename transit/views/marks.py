@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
@@ -26,13 +26,15 @@ def filter_marks(params):
 def mark_list(request):
     marks = filter_marks(request.GET).select_related("category", "owner")
     return render(request, "transit/mark_list.html", {
-        "marks": marks, "categories": MarkCategory.objects.all(), "params": request.GET,
+        "marks": marks, "params": request.GET, "total": Mark.objects.count(),
+        # chips show how many marks each category has, so empty categories are left out
+        "categories": MarkCategory.objects.annotate(mark_count=Count("marks")).filter(mark_count__gt=0),
     })
 
 
 @login_required
 def my_marks(request):
-    marks = Mark.objects.filter(owner=request.user).select_related("category")
+    marks = Mark.objects.filter(owner=request.user).select_related("category", "owner")
     return render(request, "transit/mark_list.html", {"marks": marks, "mine": True})
 
 
