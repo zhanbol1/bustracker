@@ -59,3 +59,22 @@ class MarksLeftTodayTests(Base):
         Mark.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=2))
         Mark.objects.create(owner=self.user, category=self.cat, title="New", lat=41.44, lng=75.99)
         self.assertEqual(MarkService(self.user).marks_left_today(), MarkService.DAILY_LIMIT - 1)
+
+
+class AccountLinksTests(Base):
+    """On phones the tab bar has four tabs; the profile lists the rest of the menu."""
+
+    def links(self, username):
+        self.client.login(username=username, password="pass12345")
+        return self.client.get(reverse("profile"))
+
+    def test_user_sees_my_marks_and_logout_only(self):
+        r = self.links("u1")
+        self.assertContains(r, f'href="{reverse("my_marks")}"')
+        self.assertContains(r, f'action="{reverse("logout")}"')
+        self.assertNotContains(r, f'href="{reverse("category_list")}"')
+
+    def test_staff_see_admin_pages(self):
+        r = self.links("adm")
+        for name in ["bus_list", "category_list", "route_create"]:
+            self.assertContains(r, f'href="{reverse(name)}"')

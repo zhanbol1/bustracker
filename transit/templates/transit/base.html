@@ -1,20 +1,21 @@
-{% load static %}<!DOCTYPE html>
+{% load static transit_ui %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}BusTracker{% endblock %} · Naryn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112..125,700..800&family=Onest:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="{% static 'transit/style.css' %}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
+{% with page=request.resolver_match.url_name %}
 <header class="topbar">
-  <a class="brand" href="{% url 'map' %}">🚌 BusTracker</a>
-  <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu">
-    <span></span><span></span><span></span>
-  </button>
-  {% with page=request.resolver_match.url_name %}
-  <nav id="site-nav">
+  <a class="brand" href="{% url 'map' %}"><span class="logo">{% icon "bus" %}</span><span class="brand-name">BusTracker</span></a>
+  <span class="city-pill">Naryn</span>
+  <nav class="main-nav" aria-label="Main">
     <a href="{% url 'map' %}"{% if page == 'map' %} class="active" aria-current="page"{% endif %}>Map</a>
     <a href="{% url 'route_list' %}"{% if page == 'route_list' or page == 'route_detail' %} class="active" aria-current="page"{% endif %}>Routes</a>
     <a href="{% url 'mark_list' %}"{% if page == 'mark_list' or page == 'mark_detail' %} class="active" aria-current="page"{% endif %}>Marks</a>
@@ -25,17 +26,32 @@
         <a href="{% url 'bus_list' %}"{% if page == 'bus_list' or page == 'bus_create' or page == 'bus_update' %} class="active" aria-current="page"{% endif %}>Buses</a>
         <a href="{% url 'route_create' %}"{% if page == 'route_create' %} class="active" aria-current="page"{% endif %}>+ Route</a>
       {% endif %}
+    {% endif %}
+  </nav>
+  <div class="account">
+    {% if user.is_authenticated %}
       <a href="{% url 'profile' %}"{% if page == 'profile' %} class="active" aria-current="page"{% endif %}>{{ user.username }}</a>
       <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}
-        <button class="linklike">Log out</button>
+        <button class="btn ghost small">Log out</button>
       </form>
     {% else %}
       <a href="{% url 'login' %}">Log in</a>
-      <a class="btn small" href="{% url 'signup' %}">Sign up</a>
+      <a class="btn" href="{% url 'signup' %}">Sign up</a>
     {% endif %}
-  </nav>
-  {% endwith %}
+  </div>
 </header>
+{# on phones the main menu moves to a tab bar at the bottom; the rest lives on the profile page #}
+<nav class="tabbar" aria-label="Main">
+  <a href="{% url 'map' %}"{% if page == 'map' %} class="active"{% endif %}>{% icon "map" %}Map</a>
+  <a href="{% url 'route_list' %}"{% if page == 'route_list' or page == 'route_detail' %} class="active"{% endif %}>{% icon "route" %}Routes</a>
+  <a href="{% url 'mark_list' %}"{% if page == 'mark_list' or page == 'mark_detail' or page == 'my_marks' %} class="active"{% endif %}>{% icon "pin" %}Marks</a>
+  {% if user.is_authenticated %}
+    <a href="{% url 'profile' %}"{% if page == 'profile' or page == 'driver' or page == 'bus_list' or page == 'route_create' %} class="active"{% endif %}>{% icon "user" %}Me</a>
+  {% else %}
+    <a href="{% url 'login' %}"{% if page == 'login' or page == 'signup' %} class="active"{% endif %}>{% icon "user" %}Log in</a>
+  {% endif %}
+</nav>
+{% endwith %}
 {% if messages %}
   <div class="messages">{% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}</div>
 {% endif %}
@@ -44,15 +60,6 @@
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-  // Phone menu: the button opens and closes the nav; Escape or a click outside closes it
-  (function () {
-    const bar = document.querySelector('.topbar'), btn = bar.querySelector('.nav-toggle');
-    const setOpen = (open) => { bar.classList.toggle('nav-open', open); btn.setAttribute('aria-expanded', open); };
-    btn.addEventListener('click', () => setOpen(!bar.classList.contains('nav-open')));
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
-    document.addEventListener('click', (e) => { if (!bar.contains(e.target)) setOpen(false); });
-  })();
-
   // Shared map setup: centred on Naryn, OpenStreetMap tiles
   window.makeMap = function (id, zoom) {
     const map = L.map(id).setView([41.4300, 75.9900], zoom || 14);
