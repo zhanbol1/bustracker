@@ -74,3 +74,21 @@ class RouteLineStyleTests(Base):
     def test_route_lines_blend(self):
         css = Path(settings.BASE_DIR, "transit/static/transit/style.css").read_text(encoding="utf-8")
         self.assertRegex(css, r"\.route-line\s*\{\s*mix-blend-mode:\s*multiply")
+
+
+class BusMarkerTests(Base):
+    """Bus markers: circle with a heading arrow; arrival time to the user; the plate (a phone number) is never shown."""
+
+    def setUp(self):
+        super().setUp()
+        self.page = self.client.get(reverse("map")).content.decode()
+
+    def test_markers_have_arrow_and_eta_badge(self):
+        for part in ['class="bus-arrow"', 'class="bus-circle"', 'class="bus-eta"', "rotate(${b.heading}deg)"]:
+            self.assertIn(part, self.page)
+
+    def test_map_sends_the_user_location_for_arrival_times(self):
+        self.assertIn("?lat=${myLocation.lat.toFixed(6)}&lng=${myLocation.lng.toFixed(6)}", self.page)
+
+    def test_plate_is_not_shown_on_the_map(self):
+        self.assertNotIn(".plate", self.page)
