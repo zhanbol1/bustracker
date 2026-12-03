@@ -44,7 +44,11 @@ class ETACalculator:
 
     def arrivals(self, stop):
         """Arrivals of online buses at the stop, soonest first."""
-        stop_along = self.line.locate(stop.lat, stop.lng)
+        return self.arrivals_at(stop.lat, stop.lng)
+
+    def arrivals_at(self, lat, lng):
+        """Arrivals of online buses at the point of the route closest to (lat, lng), soonest first."""
+        stop_along = self.line.locate(lat, lng)
         result = []
         for bus in self.route.buses.filter(is_active=True).select_related("route"):
             loc = self.provider.get_position(bus)

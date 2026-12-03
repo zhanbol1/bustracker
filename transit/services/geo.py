@@ -56,3 +56,16 @@ class Polyline:
                 best_gap, best_along = gap, walked + t * seg
             walked += seg
         return best_along
+
+    def bearing_at(self, along, forward=True):
+        """Compass direction of the line (0 = north, 90 = east) at `along` metres, in the direction of travel."""
+        walked = 0.0
+        last = len(self._segments) - 1
+        for i, seg in enumerate(self._segments):
+            if seg > 0 and (walked + seg >= along or i == last):
+                (lat1, lng1), (lat2, lng2) = self.points[i], self.points[i + 1]
+                kx = math.cos(math.radians(lat1))
+                bearing = math.degrees(math.atan2((lng2 - lng1) * kx, lat2 - lat1)) % 360
+                return bearing if forward else (bearing + 180) % 360
+            walked += seg
+        return 0.0
