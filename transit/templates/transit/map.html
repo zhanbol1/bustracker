@@ -88,13 +88,22 @@ let t; document.getElementById('routeSearch').oninput = e => { clearTimeout(t); 
 setInterval(() => loadRoutes(), 15000);  // keep the live / offline counts fresh
 
 // ---- Summary card of the last chosen route (bottom of the map; top of the sheet on phones) ----
+function toYouText(routeId) {
+  if (!myLocation) return 'Tap ◎ to see when a bus reaches you';
+  const s = selected.get(routeId);
+  const next = s && s.nextEta;
+  if (!next) return 'No bus is heading your way right now';
+  const far = s.walkM > 300 ? ` · route passes ${fmtDistance(s.walkM)} from you` : '';
+  return `Next bus reaches you ${fmtEtaText(next)}${far}`;
+}
 function renderSummary() {
   const el = document.getElementById('routeSummary');
   const r = lastSelected && selected.has(lastSelected) && routeInfo[lastSelected];
   el.hidden = !r;
   if (!r) return;
   el.innerHTML = `<span class="route-num" style="background:${esc(r.color)}">${esc(r.number)}</span>
-    <span class="route-summary-text"><b>${esc(r.name)}</b><small>${esc(statusText(r))}</small></span>
+    <span class="route-summary-text"><b>${esc(r.name)}</b><small>${esc(statusText(r))}</small>
+      <small class="to-you">${esc(toYouText(lastSelected))}</small></span>
     <span class="legend"><span><i class="live"></i>Live</span><span><i></i>Offline &gt; 2 min</span></span>
     <span class="status ${r.buses_live ? 'live' : ''}">${r.buses_live ? 'Live' : 'No buses'}</span>`;
 }
@@ -136,7 +145,7 @@ async function stopPopupHtml(routeId, stop) {
     if (!res.ok) throw new Error(res.status);
     const {arrivals} = await res.json();
     const rows = arrivals.slice(0, 3).map(a =>
-      `<li><b>${esc(fmtEta(a))}</b> · ${esc(a.plate)} <small>${fmtDistance(a.distance_m)}</small></li>`).join('');
+      `<li><b>${esc(fmtEta(a))}</b> <small>${fmtDistance(a.distance_m)} away</small></li>`).join('');
     return `<div class="stop-popup"><b>${esc(stop.name)}</b>
       ${rows ? `<ol class="eta-list">${rows}</ol>` : '<p class="empty">No buses on this route right now.</p>'}</div>`;
   } catch (e) {
@@ -152,27 +161,45 @@ function bindStopPopup(marker, routeId, stop) {
 }
 
 // ---- Buses: poll the server every 3 seconds ----
-function busIcon(number, color, online) {
-  return L.divIcon({className: 'bus-marker', iconSize: [58, 30], iconAnchor: [29, 15],
-    html: `<div class="bus-icon ${online ? '' : 'offline'}" style="background:${online ? esc(color) : '#8a8d86'}">${UI.bus}<span>${esc(number)}</span></div>`});
+// A circle in the route colour; the arrow around it points where the bus is driving (heading from the API).
+let myLocation = null;  // set by Locate me; then the API also says when each bus reaches you
+const fmtEtaText = a => a.eta_s < 60 ? 'now' : `in ${a.eta_min} min`;
+function busIcon(color, online) {
+  return L.divIcon({className: 'bus-marker', iconSize: [44, 44], iconAnchor: [22, 22],
+    html: `<div class="bus-dot ${online ? '' : 'offline'}" style="--c:${esc(color)}">
+      <span class="bus-arrow"></span><span class="bus-circle">${UI.bus}</span><span class="bus-eta" hidden></span></div>`});
+}
+function updateBusMarker(m, s, b) {
+  const el = m.getElement();
+  if (!el) return;
+  const arrow = el.querySelector('.bus-arrow'), eta = el.querySelector('.bus-eta');
+  if (b.heading !== undefined) arrow.style.transform = `rotate(${b.heading}deg)`;
+  eta.hidden = b.eta_s === undefined;
+  if (b.eta_s !== undefined) eta.textContent = b.eta_s < 60 ? 'now' : `${b.eta_min} min`;
+  const when = b.eta_s !== undefined ? ` · reaches you ${fmtEtaText(b)}` : (b.online ? '' : ' · offline');
+  m.setTooltipContent(`Route ${esc(s.route.number)}${when} · click to follow`);
 }
 async function refreshBuses() {
+  const here = myLocation ? `?lat=${myLocation.lat.toFixed(6)}&lng=${myLocation.lng.toFixed(6)}` : '';
   for (const [id, s] of selected) {
-    const {buses} = await (await fetch(`/api/routes/${id}/buses/`)).json();
+    const {buses, you} = await (await fetch(`/api/routes/${id}/buses/${here}`)).json();
     const seen = new Set();
+    s.walkM = you ? you.walk_m : null;
+    s.nextEta = buses.filter(b => b.eta_s !== undefined).sort((a, b) => a.eta_s - b.eta_s)[0] || null;
     buses.forEach(b => {
       seen.add(b.bus_id);
       let m = s.markers[b.bus_id];
       if (m) {
         m.setLatLng([b.lat, b.lng]);
-        if (s.online[b.bus_id] !== b.online) { m.setIcon(busIcon(s.route.number, s.route.color, b.online)); markFollowed(); }
+        if (s.online[b.bus_id] !== b.online) { m.setIcon(busIcon(s.route.color, b.online)); markFollowed(); }
       } else {
-        m = s.markers[b.bus_id] = L.marker([b.lat, b.lng], {icon: busIcon(s.route.number, s.route.color, b.online)})
-          .bindTooltip(`Route ${esc(s.route.number)} · ${esc(b.plate)} · click to follow`).addTo(s.busLayer)
+        m = s.markers[b.bus_id] = L.marker([b.lat, b.lng], {icon: busIcon(s.route.color, b.online)})
+          .bindTooltip('').addTo(s.busLayer)
           .on('click', () => following && following.busId === b.bus_id ? stopFollowing() : startFollowing(id, b));
       }
+      updateBusMarker(m, s, b);
       s.online[b.bus_id] = b.online;
-      if (following && following.busId === b.bus_id) map.panTo([b.lat, b.lng]);
+      if (following && following.busId === b.bus_id) { map.panTo([b.lat, b.lng]); following.bus = b; renderFollowText(); }
     });
     for (const busId in s.markers) if (!seen.has(+busId)) {
       s.busLayer.removeLayer(s.markers[busId]); delete s.markers[busId];
@@ -187,12 +214,19 @@ function followedMarker() {
   return following && selected.get(following.routeId)?.markers[following.busId];
 }
 function markFollowed() {
-  document.querySelectorAll('.bus-icon.following').forEach(el => el.classList.remove('following'));
-  followedMarker()?.getElement()?.querySelector('.bus-icon').classList.add('following');
+  document.querySelectorAll('.bus-dot.following').forEach(el => el.classList.remove('following'));
+  followedMarker()?.getElement()?.querySelector('.bus-dot').classList.add('following');
+}
+function renderFollowText() {
+  const s = following && selected.get(following.routeId);
+  if (!s) return;
+  const b = following.bus;
+  document.getElementById('followText').textContent = `Following a route ${s.route.number} bus`
+    + (b && b.eta_s !== undefined ? ` · ${b.eta_s < 60 ? 'reaching you now' : b.eta_min + ' min to you'}` : '');
 }
 function startFollowing(routeId, bus) {
-  following = {routeId, busId: bus.bus_id};
-  document.getElementById('followText').textContent = `Following ${bus.plate}`;
+  following = {routeId, busId: bus.bus_id, bus};
+  renderFollowText();
   document.getElementById('followBar').hidden = false;
   map.setView(followedMarker().getLatLng(), Math.max(map.getZoom(), 16));
   markFollowed();
@@ -204,7 +238,7 @@ function stopFollowing() {
 }
 document.getElementById('followStop').onclick = stopFollowing;
 map.on('dragstart', () => following && stopFollowing());
-setInterval(refreshBuses, 3000);
+setInterval(() => refreshBuses().then(renderSummary), 3000);
 // disable the smooth animation while zooming, otherwise buses "slide" after a zoom
 map.on('zoomstart', () => map.getContainer().classList.add('no-anim'));
 map.on('zoomend', () => setTimeout(() => map.getContainer().classList.remove('no-anim'), 50));
@@ -271,6 +305,8 @@ const LocateControl = L.Control.extend({
 const locateBtn = new LocateControl().addTo(map).getContainer();
 map.on('locationfound', e => {
   locateBtn.classList.remove('busy');
+  myLocation = e.latlng;
+  refreshBuses().then(renderSummary);  // show "reaches you in …" right away
   if (following) stopFollowing();  // the map just moved to the user
   meLayer.clearLayers();
   L.circle(e.latlng, {radius: e.accuracy, weight: 1, color: '#2563eb', fillOpacity: .1, interactive: false}).addTo(meLayer);
