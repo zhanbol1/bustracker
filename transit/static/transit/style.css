@@ -127,7 +127,6 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 .leaflet-bar a { width: 40px !important; height: 40px !important; line-height: 40px !important; color: var(--text) !important; border-color: var(--line) !important; }
 .leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: var(--shadow); }
 
-.bus-icon.offline { filter: grayscale(1); opacity: .6; }
 /* smooth bus movement between updates */
 .bus-marker { transition: transform 2.8s linear; }
 .leaflet-zoom-anim .bus-marker, .no-anim .bus-marker { transition: none; }
@@ -183,7 +182,6 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 .map-toast { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 1001;
   width: max-content; max-width: min(420px, 90%); padding: 12px 16px; border-radius: var(--radius-sm);
   background: var(--ink); color: #fff; box-shadow: var(--shadow); }
-.bus-icon.following { outline: 3px solid var(--yellow); outline-offset: 2px; transform: scale(1.15); }
 .follow-bar { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 1001;
   display: flex; gap: 12px; align-items: center; padding: 10px 18px; border-radius: 999px;
   background: var(--card); box-shadow: var(--shadow); white-space: nowrap; }
@@ -358,9 +356,6 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: #8a8d86; }
 .legend i.live { background: var(--blue); }
 .route-summary .status { display: none; }
-.bus-icon { display: flex; align-items: center; justify-content: center; gap: 4px; height: 30px; padding: 0 10px; border-radius: 999px;
-  border: 2px solid #fff; color: #fff; font: 800 14px/1 var(--font-display); font-stretch: 125%; box-shadow: 0 2px 8px rgba(0,0,0,.3); transition: transform .3s; }
-.bus-icon .icon { width: 16px; height: 16px; }
 .mark-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #fff;
   border: 3px solid var(--cat); color: var(--cat); font-size: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
 .mark-icon .icon { width: 18px; height: 18px; }
@@ -401,3 +396,21 @@ body.fullscreen { height: 100vh; height: 100dvh; overflow: hidden; }
 /* ---- Route lines: partly see-through, and overlapping routes mix their colours ---- */
 /* multiply darkens where lines overlap, so a street shared by two routes stands out; on the light map it keeps colours clear */
 .route-line { mix-blend-mode: multiply; }
+
+/* ---- Bus markers: circle with a heading arrow, and when it reaches you ---- */
+.bus-dot { position: relative; width: 44px; height: 44px; }
+.bus-circle { position: absolute; inset: 7px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--c); color: #fff; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.bus-circle .icon { width: 16px; height: 16px; }
+/* the wrapper turns to the heading; the triangle sits on its top edge, so it points the way the bus drives */
+.bus-arrow { position: absolute; inset: 0; transition: transform .8s ease; }
+.bus-arrow::before { content: ""; position: absolute; left: 50%; top: -6px; transform: translateX(-50%);
+  border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 13px solid var(--c);
+  filter: drop-shadow(0 -1px 0 #fff); }
+.bus-eta { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 1px; padding: 2px 8px;
+  border-radius: 999px; background: var(--ink); color: #fff; font: 700 12px/1.4 var(--font); white-space: nowrap; box-shadow: var(--shadow); }
+.bus-eta[hidden] { display: none; }
+.bus-dot.offline .bus-circle { background: #8a8d86; }
+.bus-dot.offline .bus-arrow { display: none; }  /* an offline bus isn't moving */
+.bus-dot.following .bus-circle { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.route-summary-text .to-you { color: var(--ink); font-weight: 600; }
