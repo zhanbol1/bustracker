@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 
 from ..models import Bus, Route, Stop
 from ..services import BusTrackingService, ETACalculator, location_provider
+from ..services.geo import Polyline, distance_m
 from ..services.routes import summarize
 from .marks import filter_marks
 from .routes import search_routes
@@ -31,10 +32,35 @@ def api_route_detail(request, pk):
     })
 
 
+def _point_param(params):
+    """(lat, lng) from ?lat=&lng=, or None if they are missing or not numbers."""
+    try:
+        return float(params["lat"]), float(params["lng"])
+    except (KeyError, ValueError):
+        return None
+
+
 def api_route_buses(request, pk):
+    """Bus positions with their heading; with ?lat=&lng= also when each bus reaches that place."""
     route = get_object_or_404(Route, pk=pk)
-    buses = route.buses.filter(is_active=True).select_related("route")
-    return JsonResponse({"buses": [loc.to_dict() for loc in location_provider.get_positions(buses)]})
+    buses = {b.id: b for b in route.buses.filter(is_active=True).select_related("route")}
+    data = [loc.to_dict() for loc in location_provider.get_positions(buses.values())]
+    if len(route.path) < 2:
+        return JsonResponse({"buses": data, "you": None})
+    line = Polyline(route.path)
+    for d in data:
+        forward = location_provider.is_moving_forward(buses[d["bus_id"]])
+        d["heading"] = round(line.bearing_at(line.locate(d["lat"], d["lng"]), forward))
+    you = None
+    point = _point_param(request.GET)
+    if point:
+        arrivals = {a.bus_id: a for a in ETACalculator(route, location_provider).arrivals_at(*point)}
+        for d in data:
+            if d["bus_id"] in arrivals:
+                d.update(arrivals[d["bus_id"]].to_dict())
+        nearest = line.point_at(line.locate(*point) / line.length_m)
+        you = {"walk_m": round(distance_m(*point, *nearest))}  # how far the route passes from you
+    return JsonResponse({"buses": data, "you": you})
 
 
 def api_marks(request):
