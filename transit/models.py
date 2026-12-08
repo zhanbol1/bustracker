@@ -98,6 +98,23 @@ class Bus(TimeStampedModel):
     def __str__(self):
         return f"{self.plate} (route {self.route.number})"
 
+    def save(self, *args, **kwargs):
+        # two simulated buses with the same offset drive on top of each other and look like one
+        taken = list(Bus.objects.filter(route_id=self.route_id).exclude(pk=self.pk).values_list("mock_offset", flat=True))
+        if any(abs(o - self.mock_offset) < 1e-6 for o in taken):
+            self.mock_offset = free_offset(taken)
+        super().save(*args, **kwargs)
+
+
+def free_offset(taken):
+    """The middle of the biggest gap between the offsets already used on a route (offsets wrap around at 1)."""
+    points = sorted(o % 1.0 for o in taken)
+    if not points:
+        return 0.0
+    gaps = [(b - a, a) for a, b in zip(points, points[1:])] + [(points[0] + 1 - points[-1], points[-1])]
+    size, start = max(gaps)
+    return round((start + size / 2) % 1.0, 4)
+
 
 class MarkCategory(models.Model):
     name = models.CharField(max_length=50, unique=True)
