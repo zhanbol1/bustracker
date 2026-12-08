@@ -20,7 +20,10 @@
 
   function start() {
     if (!('geolocation' in navigator)) return setStatus('This browser cannot share its location.', 'error');
-    if (!window.isSecureContext) return setStatus('Location only works over HTTPS (or on localhost).', 'error');
+    if (!window.isSecureContext) {
+      return setStatus('Your phone shares its location only with https:// pages. Open BusTracker through its https '
+        + 'link (not http://…:8000), log in again, and press Start.', 'error');
+    }
     setSharing(true);
     setStatus('Waiting for GPS signal…', 'wait');
     watchId = navigator.geolocation.watchPosition(onPosition, onError,

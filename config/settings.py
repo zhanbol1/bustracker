@@ -30,6 +30,9 @@ SECRET_KEY = os.environ.get(
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
 ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h]
+if DEBUG and not ALLOWED_HOSTS:
+    # development: also open the site from a phone on the same Wi-Fi or through an HTTPS tunnel
+    ALLOWED_HOSTS = ["*"]
 
 
 # Application definition
@@ -136,3 +139,11 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 # Where bus positions come from: "mock" (simulated buses on their route) or "gps" (driver phones)
 LOCATION_SOURCE = os.environ.get("LOCATION_SOURCE", "mock")
+
+# Phones only give a page the GPS location over HTTPS. To use the site from a phone, run it behind an HTTPS
+# tunnel (README: "Open on a phone"). The tunnel tells Django the visitor used HTTPS in X-Forwarded-Proto;
+# trust that header in development, and in production only when DJANGO_BEHIND_HTTPS_PROXY=1 (a client
+# talking to Django directly could fake it).
+if os.environ.get("DJANGO_BEHIND_HTTPS_PROXY", "1" if DEBUG else "0") == "1":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
