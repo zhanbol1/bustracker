@@ -295,7 +295,8 @@ const LocateControl = L.Control.extend({
     btn.innerHTML = UI.locate;
     L.DomEvent.disableClickPropagation(btn);
     btn.onclick = () => {
-      if (!window.isSecureContext) return toast('Your location only works over HTTPS.');
+      // browsers only share the location with https:// pages (or localhost on the same device)
+      if (!window.isSecureContext) return toast('Phones share your location only with https:// pages. Open BusTracker through its https link to use Locate me.');
       btn.classList.add('busy');
       map.locate({setView: true, maxZoom: 16, enableHighAccuracy: true, timeout: 15000});
     };
