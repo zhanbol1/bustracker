@@ -40,11 +40,30 @@ Next time you only need to activate `venv` and run `python manage.py runserver`.
 | `LOCATION_SOURCE` | `mock` | `mock`: simulated buses drive along their routes. `gps`: buses are where their drivers' phones last reported (offline after 2 min). |
 | `DJANGO_DEBUG` | `1` | Set `0` in production |
 | `DJANGO_SECRET_KEY` | a development key | Set a real secret in production |
-| `DJANGO_ALLOWED_HOSTS` | empty | Comma-separated host names, needed when `DJANGO_DEBUG=0` |
+| `DJANGO_ALLOWED_HOSTS` | any host while `DJANGO_DEBUG=1` | Comma-separated host names, needed when `DJANGO_DEBUG=0` |
+| `DJANGO_BEHIND_HTTPS_PROXY` | `1` while `DJANGO_DEBUG=1` | Trust the proxy's `X-Forwarded-Proto` header (needed behind an HTTPS tunnel or proxy) |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Extra `https://…` origins allowed to post forms, if a proxy changes the host name |
 
 To try real GPS locally, run with `LOCATION_SOURCE=gps`, log in as `driver` on `localhost`, open `/driver/` and
 press **Start sharing**. Browsers only give a location over HTTPS or on `localhost`. In Chrome DevTools → More
 tools → **Sensors** you can set a fake position inside Naryn.
+
+### Open on a phone
+
+Phones only give a website their location (driver page, **Locate me**) over **HTTPS**. Opening the laptop's
+`http://<laptop-ip>:8000` works for looking around, but the phone will refuse to share its location.
+For location, give the laptop server a temporary HTTPS address with a free Cloudflare tunnel:
+
+```bash
+winget install --id Cloudflare.cloudflared       # once (Windows); macOS: brew install cloudflared
+python manage.py runserver                       # terminal 1
+cloudflared tunnel --url http://localhost:8000   # terminal 2: prints https://<random>.trycloudflare.com
+```
+
+Open the printed `https://….trycloudflare.com` address on the phone, from any network. While the tunnel runs
+**anyone with the link can open the site**, so change the demo passwords first and stop the tunnel (`Ctrl+C`)
+after the demo. Without a tunnel, on Android you can use Chrome's `chrome://flags` → "Insecure origins treated as
+secure" with `http://<laptop-ip>:8000` (phone and laptop on the same Wi-Fi).
 
 ### Tests
 
