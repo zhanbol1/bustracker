@@ -62,6 +62,21 @@
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+  // A form is sent only once: a double click would otherwise send it twice (e.g. two sign-ups with one name)
+  document.addEventListener('submit', e => {
+    const form = e.target;
+    if (form.method.toLowerCase() !== 'post') return;
+    if (form.dataset.sent) { e.preventDefault(); return; }
+    form.dataset.sent = '1';
+    const btn = e.submitter || form.querySelector('button:not([type=button])');
+    if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'Please wait…'; }
+  });
+  // coming back with the browser's Back button: make the form usable again
+  window.addEventListener('pageshow', () => document.querySelectorAll('form[data-sent]').forEach(f => {
+    delete f.dataset.sent;
+    f.querySelectorAll('button[data-label]').forEach(b => { b.disabled = false; b.textContent = b.dataset.label; });
+  }));
+
   // Shared map setup: centred on Naryn, OpenStreetMap tiles
   window.makeMap = function (id, zoom) {
     const map = L.map(id).setView([41.4300, 75.9900], zoom || 14);
