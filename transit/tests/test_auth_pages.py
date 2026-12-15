@@ -31,3 +31,25 @@ class AuthPagesTests(Base):
 
     def test_other_pages_keep_the_top_bar(self):
         self.assertContains(self.client.get(reverse("route_list")), '<header class="topbar">')
+
+
+class SignupDoubleSubmitTests(Base):
+    """Two sign-ups with one name at the same moment (a double click) used to crash with IntegrityError."""
+
+    def test_losing_submission_gets_a_form_message_not_a_crash(self):
+        from unittest import mock
+        from django.db import IntegrityError
+        from transit.forms import SignUpForm
+        data = {"username": "twice", "email": "", "password1": "Bus-rider-2026", "password2": "Bus-rider-2026"}
+        # the other request saved "twice" between this request's check and its save
+        with mock.patch.object(SignUpForm, "save", side_effect=IntegrityError("UNIQUE constraint failed: auth_user.username")):
+            r = self.client.post(reverse("signup"), data)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "This username was just taken.")
+        self.assertContains(r, f'href="{reverse("login")}"')
+        self.assertFalse(r.wsgi_request.user.is_authenticated)
+
+    def test_forms_cannot_be_sent_twice(self):
+        page = self.client.get(reverse("signup")).content.decode()
+        self.assertIn("form.dataset.sent", page)
+        self.assertIn("btn.disabled = true", page)
